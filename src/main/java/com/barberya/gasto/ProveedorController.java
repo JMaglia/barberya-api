@@ -1,7 +1,10 @@
 package com.barberya.gasto;
 
+import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.barberya.auth.UsuarioActual;
 import com.barberya.gasto.dto.ActualizarProveedorRequest;
 import com.barberya.gasto.dto.CrearProveedorRequest;
+import com.barberya.gasto.dto.HistorialProveedorResponse;
 import com.barberya.gasto.dto.ProveedorResponse;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,9 +35,11 @@ import jakarta.validation.Valid;
 public class ProveedorController {
 
 	private final ProveedorService proveedorService;
+	private final GastoService gastoService;
 
-	public ProveedorController(ProveedorService proveedorService) {
+	public ProveedorController(ProveedorService proveedorService, GastoService gastoService) {
 		this.proveedorService = proveedorService;
+		this.gastoService = gastoService;
 	}
 
 	/** Lista chica: sin paginar. Por defecto solo los activos (los que se ofrecen al cargar un gasto). */
@@ -64,6 +70,14 @@ public class ProveedorController {
 	@PostMapping("/{id}/reactivar")
 	public ProveedorResponse reactivar(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
 		return proveedorService.reactivar(UsuarioActual.barberiaId(jwt), id);
+	}
+
+	/** Historial de compras, más recientes primero, con total y cantidad. Fechas opcionales e inclusivas. */
+	@GetMapping("/{id}/gastos")
+	public HistorialProveedorResponse historial(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
+			@RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate desde,
+			@RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate hasta) {
+		return gastoService.historialProveedor(UsuarioActual.barberiaId(jwt), id, desde, hasta);
 	}
 
 }
