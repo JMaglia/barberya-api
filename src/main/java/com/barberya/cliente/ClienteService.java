@@ -1,17 +1,33 @@
 package com.barberya.cliente;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.Normalizer;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.barberya.barberia.Barberia;
+import com.barberya.barberia.BarberiaRepository;
+import com.barberya.cliente.dto.ActualizarClienteRequest;
 import com.barberya.cliente.dto.ClienteBusquedaResponse;
+import com.barberya.cliente.dto.ClienteListadoResponse;
+import com.barberya.cliente.dto.CrearClienteRequest;
+import com.barberya.cliente.dto.FichaClienteResponse;
+import com.barberya.cliente.dto.FichaClienteResponse.ResumenFicha;
+import com.barberya.cliente.dto.ResumenTurnosCliente;
+import com.barberya.cliente.dto.TurnoHistorialResponse;
+import com.barberya.comun.dto.PaginaResponse;
 import com.barberya.error.DatosInvalidosException;
 import com.barberya.error.RecursoNoEncontradoException;
+import com.barberya.turno.TurnoRepository;
 
 /** Fichas de clientes de la barbería del token. El {@code barberiaId} llega siempre resuelto desde el token. */
 @Service
@@ -25,9 +41,13 @@ public class ClienteService {
 	private static final Pattern PARECE_TELEFONO = Pattern.compile("[0-9 +()-]*[0-9][0-9 +()-]*");
 
 	private final ClienteRepository clientes;
+	private final TurnoRepository turnos;
+	private final BarberiaRepository barberias;
 
-	public ClienteService(ClienteRepository clientes) {
+	public ClienteService(ClienteRepository clientes, TurnoRepository turnos, BarberiaRepository barberias) {
 		this.clientes = clientes;
+		this.turnos = turnos;
+		this.barberias = barberias;
 	}
 
 	/**
@@ -64,6 +84,100 @@ public class ClienteService {
 				.orElseThrow(() -> new RecursoNoEncontradoException("No encontramos ese cliente"));
 		ficha.setActivo(true);
 		return ficha;
+	}
+
+	/** Fichas activas (o solo las dadas de baja), por nombre sin distinguir mayúsculas. */
+	@Transactional(readOnly = true)
+	public PaginaResponse<ClienteListadoResponse> listar(Long barberiaId, boolean activos, int page, int size) {
+		ZoneId zona = zonaDe(barberiaId);
+		return PaginaResponse.de(clientes.listar(barberiaId, activos, PageRequest.of(page, size))
+				.map(f -> new ClienteListadoResponse(f.id(), f.nombre(), f.telefono(), f.usuarioId() != null,
+						cantidad(f.completados()), enZona(f.ultimaVisita(), zona))));
+	}
+
+	@Transactional(readOnly = true)
+	public FichaClienteResponse ver(Long barberiaId, Long id) {
+		return fichaConResumen(buscarFicha(barberiaId, id));
+	}
+
+	/** Alta manual: la ficha de {@link #crearManual} más las notas, en la misma transacción. */
+	@Transactional
+	public FichaClienteResponse crear(Long barberiaId, CrearClienteRequest request) {
+		Cliente ficha = crearManual(barberias.getReferenceById(barberiaId), request.nombre(), request.telefono(),
+				request.email());
+		ficha.setNotas(textoOpcional(request.notas()));
+		return fichaConResumen(ficha);
+	}
+
+	/** La ficha es del barbero aunque el cliente tenga cuenta: no se toca su usuario. */
+	@Transactional
+	public FichaClienteResponse actualizar(Long barberiaId, Long id, ActualizarClienteRequest request) {
+		Cliente ficha = buscarFicha(barberiaId, id);
+		if (request.nombre() != null) {
+			ficha.setNombre(request.nombre());
+		}
+		if (request.telefono() != null) {
+			ficha.setTelefono(textoOpcional(request.telefono()));
+		}
+		if (request.email() != null) {
+			String mail = textoOpcional(request.email());
+			ficha.setEmail(mail == null ? null : mail.toLowerCase(Locale.ROOT));
+		}
+		if (request.notas() != null) {
+			ficha.setNotas(textoOpcional(request.notas()));
+		}
+		return fichaConResumen(clientes.saveAndFlush(ficha));
+	}
+
+	/** Baja lógica: la ficha y sus turnos quedan; deja de aparecer en el listado y la búsqueda. */
+	@Transactional
+	public void darDeBaja(Long barberiaId, Long id) {
+		buscarFicha(barberiaId, id).setActivo(false);
+	}
+
+	@Transactional
+	public FichaClienteResponse reactivar(Long barberiaId, Long id) {
+		return fichaConResumen(buscarYReactivar(barberiaId, id));
+	}
+
+	/** Turnos de la ficha, más recientes primero. */
+	@Transactional(readOnly = true)
+	public PaginaResponse<TurnoHistorialResponse> historial(Long barberiaId, Long id, int page, int size) {
+		buscarFicha(barberiaId, id);
+		ZoneId zona = zonaDe(barberiaId);
+		return PaginaResponse.de(turnos.findHistorialDeCliente(barberiaId, id, PageRequest.of(page, size))
+				.map(t -> TurnoHistorialResponse.de(t, zona)));
+	}
+
+	private Cliente buscarFicha(Long barberiaId, Long id) {
+		return clientes.findByIdAndBarberiaId(id, barberiaId)
+				.orElseThrow(() -> new RecursoNoEncontradoException("No encontramos ese cliente"));
+	}
+
+	private FichaClienteResponse fichaConResumen(Cliente ficha) {
+		Long barberiaId = ficha.getBarberia().getId();
+		ZoneId zona = zonaDe(barberiaId);
+		ResumenTurnosCliente r = turnos.resumenDeCliente(barberiaId, ficha.getId());
+		BigDecimal total = r.totalCompletados() == null ? BigDecimal.ZERO : r.totalCompletados();
+		ResumenFicha resumen = new ResumenFicha(cantidad(r.completados()), cantidad(r.ausentes()),
+				cantidad(r.cancelados()), total.setScale(2, RoundingMode.UNNECESSARY), enZona(r.ultimaVisita(), zona));
+		return new FichaClienteResponse(ficha.getId(), ficha.getNombre(), ficha.getTelefono(), ficha.getEmail(),
+				ficha.getNotas(), ficha.isActivo(), ficha.getUsuario() != null, enZona(ficha.getCreadoEn(), zona),
+				resumen);
+	}
+
+	private ZoneId zonaDe(Long barberiaId) {
+		Barberia barberia = barberias.findById(barberiaId)
+				.orElseThrow(() -> new RecursoNoEncontradoException("No encontramos tu barbería"));
+		return ZoneId.of(barberia.getZonaHoraria());
+	}
+
+	private static long cantidad(Long valor) {
+		return valor == null ? 0 : valor;
+	}
+
+	private static OffsetDateTime enZona(Instant instante, ZoneId zona) {
+		return instante == null ? null : instante.atZone(zona).toOffsetDateTime();
 	}
 
 	/** Minúsculas y sin tildes; tiene que coincidir con el {@code translate} de {@link ClienteRepository#buscar}. */

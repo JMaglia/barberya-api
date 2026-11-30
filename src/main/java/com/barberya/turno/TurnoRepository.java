@@ -11,6 +11,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.barberya.cliente.dto.ResumenTurnosCliente;
+
 import jakarta.persistence.LockModeType;
 
 public interface TurnoRepository extends JpaRepository<Turno, Long> {
@@ -96,5 +98,29 @@ public interface TurnoRepository extends JpaRepository<Turno, Long> {
 			""")
 	boolean existeSuperpuesto(@Param("miembroId") Long miembroId, @Param("inicio") Instant inicio,
 			@Param("fin") Instant fin, @Param("excluirId") Long excluirId);
+
+	/** Resumen de una ficha: completados, ausentes, cancelados, total de los completados y el último completado. */
+	@Query("""
+			SELECT new com.barberya.cliente.dto.ResumenTurnosCliente(
+			       SUM(CASE WHEN t.estado = com.barberya.turno.EstadoTurno.COMPLETADO THEN 1 ELSE 0 END),
+			       SUM(CASE WHEN t.estado = com.barberya.turno.EstadoTurno.AUSENTE THEN 1 ELSE 0 END),
+			       SUM(CASE WHEN t.estado = com.barberya.turno.EstadoTurno.CANCELADO THEN 1 ELSE 0 END),
+			       SUM(CASE WHEN t.estado = com.barberya.turno.EstadoTurno.COMPLETADO THEN t.precio END),
+			       MAX(CASE WHEN t.estado = com.barberya.turno.EstadoTurno.COMPLETADO THEN t.inicio END))
+			FROM Turno t
+			WHERE t.barberia.id = :barberiaId AND t.cliente.id = :clienteId
+			""")
+	ResumenTurnosCliente resumenDeCliente(@Param("barberiaId") Long barberiaId, @Param("clienteId") Long clienteId);
+
+	/** Historial de una ficha, más recientes primero, con el servicio (sin N+1). */
+	@Query(value = """
+			SELECT t FROM Turno t JOIN FETCH t.servicio
+			WHERE t.barberia.id = :barberiaId AND t.cliente.id = :clienteId
+			ORDER BY t.inicio DESC, t.id DESC
+			""", countQuery = """
+			SELECT count(t) FROM Turno t WHERE t.barberia.id = :barberiaId AND t.cliente.id = :clienteId
+			""")
+	Page<Turno> findHistorialDeCliente(@Param("barberiaId") Long barberiaId, @Param("clienteId") Long clienteId,
+			Pageable pageable);
 
 }
