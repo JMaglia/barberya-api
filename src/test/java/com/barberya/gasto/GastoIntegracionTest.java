@@ -2,7 +2,6 @@ package com.barberya.gasto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.empty;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -252,14 +251,25 @@ class GastoIntegracionTest extends ApiIntegracionTest {
 	}
 
 	@Test
-	void gastosFijosNoSeVenNiSeTocan() throws Exception {
+	void gastosFijosSeVenPeroNoSeTocan() throws Exception {
 		Long barberia = barberiaIdDeSlug("barberia-a");
+		Long plantilla = jdbc.queryForObject("""
+				INSERT INTO gastos_fijos (barberia_id, concepto, monto, dia_del_mes) VALUES (?, 'Alquiler', 100000, 5)
+				RETURNING id
+				""", Long.class, barberia);
 		Long fijo = jdbc.queryForObject("""
-				INSERT INTO gastos (barberia_id, categoria_id, descripcion, monto, fecha, es_fijo)
+				INSERT INTO gastos (barberia_id, gasto_fijo_id, descripcion, monto, fecha, es_fijo)
 				VALUES (?, ?, 'Alquiler', 100000, '2026-11-05', TRUE) RETURNING id
-				""", Long.class, barberia, categoria);
+				""", Long.class, barberia, plantilla);
+		Long variable = crear("Navajas", "2026-11-10");
 
-		getCon(token, NOVIEMBRE).andExpect(jsonPath("$", empty()));
+		getCon(token, NOVIEMBRE)
+				.andExpect(jsonPath("$[*].id", contains(variable.intValue(), fijo.intValue())))
+				.andExpect(jsonPath("$[0].esFijo").value(false))
+				.andExpect(jsonPath("$[0].gastoFijoId").doesNotExist())
+				.andExpect(jsonPath("$[1].esFijo").value(true))
+				.andExpect(jsonPath("$[1].gastoFijoId").value(plantilla))
+				.andExpect(jsonPath("$[1].categoria").doesNotExist());
 		patchCon(token, URL + "/" + fijo, "{\"monto\":1}")
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.detail").value("No encontramos ese gasto"));
@@ -321,6 +331,7 @@ class GastoIntegracionTest extends ApiIntegracionTest {
 		getCon(sinBarberia, NOVIEMBRE).andExpect(status().isForbidden());
 		getCon(sinBarberia, "/api/v1/proveedores").andExpect(status().isForbidden());
 		getCon(sinBarberia, "/api/v1/categorias-gasto").andExpect(status().isForbidden());
+		getCon(sinBarberia, "/api/v1/gastos-fijos").andExpect(status().isForbidden());
 	}
 
 	private String cuerpo(String descripcion, String monto, String fecha) {

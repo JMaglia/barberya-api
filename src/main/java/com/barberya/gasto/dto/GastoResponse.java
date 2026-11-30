@@ -7,9 +7,12 @@ import java.time.LocalDate;
 import com.barberya.gasto.Gasto;
 import com.barberya.gasto.Proveedor;
 
-/** {@code precioUnitario} = monto / cantidad, redondeado a 2 decimales (HALF_UP); null si no hay cantidad. No se guarda. */
+/**
+ * {@code precioUnitario} = monto / cantidad, redondeado a 2 decimales (HALF_UP); null si no hay cantidad. No se guarda.
+ * Un gasto fijo pagado viene con {@code esFijo = true} y su {@code gastoFijoId}; se edita solo desde /gastos-fijos.
+ */
 public record GastoResponse(Long id, String descripcion, BigDecimal monto, LocalDate fecha, Integer cantidad,
-		BigDecimal precioUnitario, Categoria categoria, ProveedorResumen proveedor) {
+		BigDecimal precioUnitario, Categoria categoria, ProveedorResumen proveedor, boolean esFijo, Long gastoFijoId) {
 
 	public record Categoria(Long id, String nombre) {
 	}
@@ -22,8 +25,9 @@ public record GastoResponse(Long id, String descripcion, BigDecimal monto, Local
 				: new Categoria(g.getCategoria().getId(), g.getCategoria().getNombre());
 		Proveedor p = g.getProveedor();
 		ProveedorResumen proveedor = p == null ? null : new ProveedorResumen(p.getId(), p.getNombre(), p.isActivo());
+		Long gastoFijoId = g.getGastoFijo() == null ? null : g.getGastoFijo().getId();
 		return new GastoResponse(g.getId(), g.getDescripcion(), g.getMonto(), g.getFecha(), g.getCantidad(),
-				precioUnitario(g.getMonto(), g.getCantidad()), categoria, proveedor);
+				precioUnitario(g.getMonto(), g.getCantidad()), categoria, proveedor, g.isEsFijo(), gastoFijoId);
 	}
 
 	static BigDecimal precioUnitario(BigDecimal monto, Integer cantidad) {

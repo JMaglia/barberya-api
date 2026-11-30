@@ -16,10 +16,12 @@ import com.barberya.error.RecursoNoEncontradoException;
 import com.barberya.gasto.dto.ActualizarGastoRequest;
 import com.barberya.gasto.dto.CrearGastoRequest;
 import com.barberya.gasto.dto.GastoResponse;
+import com.barberya.gasto.dto.HistorialProveedorResponse;
 
 /**
- * Gastos variables ({@code es_fijo = false}). Los gastos fijos no se crean, no se listan y no se tocan desde acá:
- * buscarlos por id da 404, igual que un gasto de otra barbería.
+ * Gastos variables ({@code es_fijo = false}). El listado incluye también los fijos pagados ({@code esFijo = true}),
+ * pero esos se crean y se borran solo desde /gastos-fijos: editarlos o borrarlos por acá da 404, igual que un gasto
+ * de otra barbería.
  */
 @Service
 public class GastoService {
@@ -28,6 +30,10 @@ public class GastoService {
 	static final int DIAS_MAXIMOS = 366;
 
 	private static final Sort RECIENTES_PRIMERO = Sort.by(Sort.Order.desc("fecha"), Sort.Order.desc("id"));
+
+	/** Límites del historial cuando no se filtra por fecha (entran en el rango de DATE de Postgres). */
+	private static final LocalDate SIN_DESDE = LocalDate.of(1900, 1, 1);
+	private static final LocalDate SIN_HASTA = LocalDate.of(9999, 12, 31);
 
 	private final GastoRepository gastos;
 	private final CategoriaGastoRepository categorias;
@@ -50,9 +56,28 @@ public class GastoService {
 		if (ChronoUnit.DAYS.between(desde, hasta) + 1 > DIAS_MAXIMOS) {
 			throw new DatosInvalidosException("hasta", "El rango puede ser de hasta " + DIAS_MAXIMOS + " días");
 		}
-		return gastos.findByBarberiaIdAndEsFijoFalseAndFechaBetween(barberiaId, desde, hasta, RECIENTES_PRIMERO).stream()
+		return gastos.findByBarberiaIdAndFechaBetween(barberiaId, desde, hasta, RECIENTES_PRIMERO).stream()
 				.map(GastoResponse::de)
 				.toList();
+	}
+
+	/** Compras a un proveedor (aunque esté dado de baja). Sin {@code desde} / {@code hasta}, todo el historial. */
+	@Transactional(readOnly = true)
+	public HistorialProveedorResponse historialProveedor(Long barberiaId, Long proveedorId, LocalDate desde,
+			LocalDate hasta) {
+		if (desde != null && hasta != null && hasta.isBefore(desde)) {
+			throw new DatosInvalidosException("hasta", "La fecha \"hasta\" no puede ser anterior a \"desde\"");
+		}
+		Proveedor proveedor = proveedores.findByIdAndBarberiaId(proveedorId, barberiaId)
+				.orElseThrow(() -> new RecursoNoEncontradoException("No encontramos ese proveedor"));
+		List<GastoResponse> lista = gastos.findByBarberiaIdAndProveedorIdAndFechaBetween(barberiaId, proveedorId,
+				desde == null ? SIN_DESDE : desde, hasta == null ? SIN_HASTA : hasta, RECIENTES_PRIMERO).stream()
+				.map(GastoResponse::de)
+				.toList();
+		BigDecimal total = lista.stream().map(GastoResponse::monto).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
+		return new HistorialProveedorResponse(
+				new GastoResponse.ProveedorResumen(proveedor.getId(), proveedor.getNombre(), proveedor.isActivo()), total,
+				lista.size(), lista);
 	}
 
 	@Transactional
