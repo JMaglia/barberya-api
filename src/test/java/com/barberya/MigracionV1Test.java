@@ -101,8 +101,8 @@ class MigracionV1Test extends IntegracionConLimpiezaTest {
 	@Test
 	void unaSegundaSuscripcionActivaEnLaMismaBarberiaSeRechaza() {
 		Long barberiaId = crearBarberia("uno");
-		Long planId = insertarDevolviendoId(
-				"INSERT INTO planes (nombre, precio_mensual, max_barberos) VALUES ('Independiente', 9900.00, 1) RETURNING id");
+		Long planId = jdbc.queryForObject(
+				"SELECT id FROM planes WHERE nombre = 'Independiente'", Long.class);
 		insertarSuscripcionActiva(barberiaId, planId);
 
 		assertRechazo(() -> insertarSuscripcionActiva(barberiaId, planId),
@@ -155,8 +155,8 @@ class MigracionV1Test extends IntegracionConLimpiezaTest {
 
 	@Test
 	void borrarUnaBarberiaEliminaTodasSusFilasYNoTocaLasDeOtra() {
-		Long planId = insertarDevolviendoId(
-				"INSERT INTO planes (nombre, precio_mensual, max_barberos) VALUES ('Independiente', 9900.00, 1) RETURNING id");
+		Long planId = jdbc.queryForObject(
+				"SELECT id FROM planes WHERE nombre = 'Independiente'", Long.class);
 		Barberia aBorrar = crearBarberiaConTodosSusDatos("uno", planId);
 		Barberia otra = crearBarberiaConTodosSusDatos("dos", planId);
 		Map<String, Integer> filasAntes = contarFilasPorTabla(aBorrar.id());

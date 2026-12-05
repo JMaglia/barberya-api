@@ -234,7 +234,7 @@ class GastoFijoPagoIntegracionTest extends GastoFijoIntegracionBase {
 		Long luz = crearFijo(token, "Luz", "20000", 5);
 		Long pagoLuz = pagar(token, luz, 2026, 11);
 		Long categoria = jdbc.queryForObject(
-				"INSERT INTO categorias_gasto (barberia_id, nombre) VALUES (?, 'Insumos') RETURNING id", Long.class,
+				"INSERT INTO categorias_gasto (barberia_id, nombre) VALUES (?, 'Productos') RETURNING id", Long.class,
 				barberiaIdDeSlug("barberia-a"));
 		Long variable = jdbc.queryForObject("""
 				INSERT INTO gastos (barberia_id, categoria_id, descripcion, monto, fecha) VALUES (?, ?, 'Navajas', 10, '2026-11-02')

@@ -7,6 +7,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.barberya.barberia.Barberia;
 import com.barberya.barberia.BarberiaRepository;
 import com.barberya.error.RecursoNoEncontradoException;
 import com.barberya.error.Restricciones;
@@ -22,6 +23,8 @@ public class CategoriaGastoService {
 
 	/** UNIQUE (barberia_id, nombre) de la V1, con el nombre que le pone Postgres. */
 	static final String RESTRICCION_NOMBRE_UNICO = "categorias_gasto_barberia_id_nombre_key";
+
+	static final List<String> POR_DEFECTO = List.of("Insumos", "Herramientas", "Limpieza", "Otros");
 
 	private static final Sort POR_NOMBRE = Sort.by(Sort.Order.asc("nombre").ignoreCase());
 
@@ -48,6 +51,12 @@ public class CategoriaGastoService {
 			throw ConflictoGastoException.categoriaRepetida();
 		}
 		return CategoriaGastoResponse.de(guardar(new CategoriaGasto(barberias.getReferenceById(barberiaId), nombre)));
+	}
+
+	/** Al crear la barbería, en la misma transacción. */
+	@Transactional
+	public void crearPorDefecto(Barberia barberia) {
+		categorias.saveAllAndFlush(POR_DEFECTO.stream().map(nombre -> new CategoriaGasto(barberia, nombre)).toList());
 	}
 
 	@Transactional

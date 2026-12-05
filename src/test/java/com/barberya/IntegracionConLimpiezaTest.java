@@ -12,7 +12,8 @@ import com.barberya.auth.LimitadorIntentosEnMemoria;
 /**
  * Base para tests de integración sin {@code @Transactional}: vacía la base antes y después de cada test,
  * así no quedan datos commiteados en el contenedor compartido.
- * Truncar las tres tablas raíz con CASCADE alcanza a todas las de V1, porque las demás dependen de ellas.
+ * Truncar las dos tablas raíz con CASCADE alcanza a todas las demás, salvo {@code planes}: el plan lo carga la V2
+ * y no pertenece a ninguna barbería.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -28,7 +29,7 @@ public abstract class IntegracionConLimpiezaTest {
 	@BeforeEach
 	@AfterEach
 	void limpiarBase() {
-		jdbc.execute("TRUNCATE barberias, usuarios, planes RESTART IDENTITY CASCADE");
+		jdbc.execute("TRUNCATE barberias, usuarios RESTART IDENTITY CASCADE");
 		limitador.limpiar();
 	}
 

@@ -28,21 +28,21 @@ class CategoriaSimultaneaIntegracionTest extends ApiIntegracionTest {
 	void crearYRenombrarEnParaleloDan409() throws Exception {
 		String token = duenoConBarberia("a@mail.com", "Barbería A");
 		Long barberia = barberiaIdDeSlug("barberia-a");
-		jdbc.update("INSERT INTO categorias_gasto (barberia_id, nombre) VALUES (?, 'Insumos')", barberia);
+		jdbc.update("INSERT INTO categorias_gasto (barberia_id, nombre) VALUES (?, 'Productos')", barberia);
 		Long limpieza = jdbc.queryForObject(
-				"INSERT INTO categorias_gasto (barberia_id, nombre) VALUES (?, 'Limpieza') RETURNING id", Long.class, barberia);
+				"INSERT INTO categorias_gasto (barberia_id, nombre) VALUES (?, 'Mantenimiento') RETURNING id", Long.class, barberia);
 		doReturn(false).when(categorias).existsByBarberiaIdAndNombreIgnoreCase(anyLong(), anyString());
 		doReturn(false).when(categorias).existsByBarberiaIdAndNombreIgnoreCaseAndIdNot(anyLong(), anyString(), anyLong());
 
-		postCon(token, URL, "{\"nombre\":\"Insumos\"}")
+		postCon(token, URL, "{\"nombre\":\"Productos\"}")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.detail").value("Ya tenés una categoría con ese nombre"));
-		patchCon(token, URL + "/" + limpieza, "{\"nombre\":\"Insumos\"}")
+		patchCon(token, URL + "/" + limpieza, "{\"nombre\":\"Productos\"}")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.detail").value("Ya tenés una categoría con ese nombre"));
 
 		assertThat(jdbc.queryForList("SELECT nombre FROM categorias_gasto ORDER BY nombre", String.class))
-				.containsExactly("Insumos", "Limpieza");
+				.containsExactly("Herramientas", "Insumos", "Limpieza", "Mantenimiento", "Otros", "Productos");
 	}
 
 }
