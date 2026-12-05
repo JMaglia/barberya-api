@@ -20,24 +20,25 @@ class CategoriaGastoIntegracionTest extends ApiIntegracionTest {
 	void crearListarRenombrarYBorrar() throws Exception {
 		String token = duenoConBarberia("a@mail.com", "Barbería A");
 
-		postCon(token, URL, "{\"nombre\":\"  Insumos  \"}")
+		postCon(token, URL, "{\"nombre\":\"  Productos  \"}")
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.id").isNumber())
-				.andExpect(jsonPath("$.nombre").value("Insumos"));
-		Long herramientas = crear(token, "herramientas");
+				.andExpect(jsonPath("$.nombre").value("Productos"));
+		Long equipos = crear(token, "equipos");
 		getCon(token, URL)
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[*].nombre", contains("herramientas", "Insumos")));
+				.andExpect(jsonPath("$[*].nombre", contains("equipos", "Herramientas", "Insumos", "Limpieza", "Otros", "Productos")));
 
-		patchCon(token, URL + "/" + herramientas, "{\"nombre\":\"Herramientas\"}")
+		patchCon(token, URL + "/" + equipos, "{\"nombre\":\"Equipos\"}")
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.nombre").value("Herramientas"));
-		assertThat(jdbc.queryForObject("SELECT nombre FROM categorias_gasto WHERE id = ?", String.class, herramientas))
-				.isEqualTo("Herramientas");
+				.andExpect(jsonPath("$.nombre").value("Equipos"));
+		assertThat(jdbc.queryForObject("SELECT nombre FROM categorias_gasto WHERE id = ?", String.class, equipos))
+				.isEqualTo("Equipos");
 
-		deleteCon(token, URL + "/" + herramientas).andExpect(status().isNoContent());
-		getCon(token, URL).andExpect(jsonPath("$[*].nombre", contains("Insumos")));
-		deleteCon(token, URL + "/" + herramientas).andExpect(status().isNotFound());
+		deleteCon(token, URL + "/" + equipos).andExpect(status().isNoContent());
+		getCon(token, URL)
+				.andExpect(jsonPath("$[*].nombre", contains("Herramientas", "Insumos", "Limpieza", "Otros", "Productos")));
+		deleteCon(token, URL + "/" + equipos).andExpect(status().isNotFound());
 	}
 
 	@Test
@@ -53,34 +54,35 @@ class CategoriaGastoIntegracionTest extends ApiIntegracionTest {
 					.andExpect(status().isBadRequest())
 					.andExpect(jsonPath("$.errores.nombre").value(caso.getValue()));
 		}
-		Long id = crear(token, "Insumos");
+		Long id = crear(token, "Productos");
 		patchCon(token, URL + "/" + id, "{\"nombre\":\"\"}")
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errores.nombre").exists());
-		assertThat(jdbc.queryForObject("SELECT nombre FROM categorias_gasto", String.class)).isEqualTo("Insumos");
+		assertThat(jdbc.queryForObject("SELECT nombre FROM categorias_gasto WHERE id = ?", String.class, id))
+				.isEqualTo("Productos");
 	}
 
 	@Test
 	void nombreRepetidoDa409SinImportarMayusculas() throws Exception {
 		String token = duenoConBarberia("a@mail.com", "Barbería A");
-		Long insumos = crear(token, "Insumos");
-		Long limpieza = crear(token, "Limpieza");
+		Long productos = crear(token, "Productos");
+		Long mantenimiento = crear(token, "Mantenimiento");
 
-		postCon(token, URL, "{\"nombre\":\" INSUMOS \"}")
+		postCon(token, URL, "{\"nombre\":\" PRODUCTOS \"}")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.detail").value("Ya tenés una categoría con ese nombre"));
-		patchCon(token, URL + "/" + limpieza, "{\"nombre\":\"insumos\"}").andExpect(status().isConflict());
+		patchCon(token, URL + "/" + mantenimiento, "{\"nombre\":\"productos\"}").andExpect(status().isConflict());
 		// Renombrarse a sí misma cambiando mayúsculas está bien.
-		patchCon(token, URL + "/" + insumos, "{\"nombre\":\"INSUMOS\"}").andExpect(status().isOk());
+		patchCon(token, URL + "/" + productos, "{\"nombre\":\"PRODUCTOS\"}").andExpect(status().isOk());
 
 		// Otra barbería puede usar el mismo nombre.
-		crear(duenoConBarberia("b@mail.com", "Barbería B"), "Insumos");
+		crear(duenoConBarberia("b@mail.com", "Barbería B"), "Productos");
 	}
 
 	@Test
 	void conGastosNoSeBorra() throws Exception {
 		String token = duenoConBarberia("a@mail.com", "Barbería A");
-		Long categoria = crear(token, "Insumos");
+		Long categoria = crear(token, "Productos");
 		Long fija = crear(token, "Alquiler");
 		postCon(token, "/api/v1/gastos", """
 				{"descripcion":"Navajas","monto":1000,"fecha":"2026-11-20","categoriaId":%d}
@@ -93,7 +95,7 @@ class CategoriaGastoIntegracionTest extends ApiIntegracionTest {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.detail").value("Esa categoría tiene gastos cargados y no se puede borrar"));
 		deleteCon(token, URL + "/" + fija).andExpect(status().isConflict());
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM categorias_gasto", Integer.class)).isEqualTo(2);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM categorias_gasto", Integer.class)).isEqualTo(6);
 	}
 
 	@Test
@@ -103,7 +105,8 @@ class CategoriaGastoIntegracionTest extends ApiIntegracionTest {
 		String tokenA = duenoConBarberia("a@mail.com", "Barbería A");
 		crear(tokenA, "Categoría A");
 
-		getCon(tokenA, URL).andExpect(jsonPath("$[*].nombre", contains("Categoría A")));
+		getCon(tokenA, URL)
+				.andExpect(jsonPath("$[*].nombre", contains("Categoría A", "Herramientas", "Insumos", "Limpieza", "Otros")));
 		patchCon(tokenA, URL + "/" + deB, "{\"nombre\":\"Robada\"}")
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.detail").value("No encontramos esa categoría"));
@@ -119,9 +122,9 @@ class CategoriaGastoIntegracionTest extends ApiIntegracionTest {
 		Long idB = barberiaIdDeSlug("barberia-b");
 		String tokenA = duenoConBarberia("a@mail.com", "Barbería A");
 
-		postCon(tokenA, URL, "{\"barberiaId\":%d,\"nombre\":\"Insumos\"}".formatted(idB)).andExpect(status().isCreated());
+		postCon(tokenA, URL, "{\"barberiaId\":%d,\"nombre\":\"Productos\"}".formatted(idB)).andExpect(status().isCreated());
 
-		assertThat(jdbc.queryForObject("SELECT barberia_id FROM categorias_gasto", Long.class))
+		assertThat(jdbc.queryForObject("SELECT barberia_id FROM categorias_gasto WHERE nombre = 'Productos'", Long.class))
 				.isEqualTo(barberiaIdDeSlug("barberia-a"));
 	}
 

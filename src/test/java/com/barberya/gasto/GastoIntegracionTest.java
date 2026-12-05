@@ -25,7 +25,7 @@ class GastoIntegracionTest extends ApiIntegracionTest {
 	@BeforeEach
 	void barberiaConCategoria() throws Exception {
 		token = duenoConBarberia("a@mail.com", "Barbería A");
-		categoria = crearCategoria(token, "Insumos");
+		categoria = crearCategoria(token, "Productos");
 	}
 
 	@Test
@@ -44,7 +44,7 @@ class GastoIntegracionTest extends ApiIntegracionTest {
 				.andExpect(jsonPath("$.cantidad").value(3))
 				.andExpect(jsonPath("$.precioUnitario").value(333.33))
 				.andExpect(jsonPath("$.categoria.id").value(categoria))
-				.andExpect(jsonPath("$.categoria.nombre").value("Insumos"))
+				.andExpect(jsonPath("$.categoria.nombre").value("Productos"))
 				.andExpect(jsonPath("$.proveedor.id").value(proveedor))
 				.andExpect(jsonPath("$.proveedor.nombre").value("Distribuidora Sur"))
 				.andExpect(jsonPath("$.proveedor.activo").value(true));
@@ -107,7 +107,7 @@ class GastoIntegracionTest extends ApiIntegracionTest {
 	@Test
 	void editarCambiaSoloLoQueViene() throws Exception {
 		Long proveedor = crearProveedor(token, "Sur");
-		Long otraCategoria = crearCategoria(token, "Herramientas");
+		Long otraCategoria = crearCategoria(token, "Equipos");
 		Long id = crearCon(cuerpo("Navajas", "1000", "2026-11-20").replace("}", ",\"proveedorId\":" + proveedor
 				+ ",\"cantidad\":4}"));
 
@@ -118,7 +118,7 @@ class GastoIntegracionTest extends ApiIntegracionTest {
 				.andExpect(jsonPath("$.descripcion").value("Navajas"))
 				.andExpect(jsonPath("$.monto").value(1200.5))
 				.andExpect(jsonPath("$.fecha").value("2026-11-21"))
-				.andExpect(jsonPath("$.categoria.nombre").value("Herramientas"))
+				.andExpect(jsonPath("$.categoria.nombre").value("Equipos"))
 				.andExpect(jsonPath("$.proveedor.id").value(proveedor))
 				.andExpect(jsonPath("$.cantidad").value(4))
 				.andExpect(jsonPath("$.precioUnitario").value(300.13));

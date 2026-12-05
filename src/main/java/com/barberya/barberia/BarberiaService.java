@@ -14,6 +14,8 @@ import com.barberya.barberia.dto.BarberiaResponse;
 import com.barberya.barberia.dto.CrearBarberiaRequest;
 import com.barberya.error.RecursoNoEncontradoException;
 import com.barberya.error.Restricciones;
+import com.barberya.gasto.CategoriaGastoService;
+import com.barberya.suscripcion.SuscripcionService;
 
 @Service
 public class BarberiaService {
@@ -24,17 +26,23 @@ public class BarberiaService {
 	private final MiembroBarberiaRepository miembros;
 	private final UsuarioRepository usuarios;
 	private final TokenService tokenService;
+	private final SuscripcionService suscripcionService;
+	private final CategoriaGastoService categoriaGastoService;
 
 	public BarberiaService(BarberiaRepository barberias, MiembroBarberiaRepository miembros,
-			UsuarioRepository usuarios, TokenService tokenService) {
+			UsuarioRepository usuarios, TokenService tokenService, SuscripcionService suscripcionService,
+			CategoriaGastoService categoriaGastoService) {
 		this.barberias = barberias;
 		this.miembros = miembros;
 		this.usuarios = usuarios;
 		this.tokenService = tokenService;
+		this.suscripcionService = suscripcionService;
+		this.categoriaGastoService = categoriaGastoService;
 	}
 
 	/**
-	 * Onboarding: crea la barbería y al usuario como DUENO, y devuelve un access token que ya trae barberiaId y rol.
+	 * Onboarding: crea la barbería, al usuario como DUENO, la suscripción de prueba y las categorías de gasto por
+	 * defecto, y devuelve un access token que ya trae barberiaId y rol.
 	 * La fila del usuario queda bloqueada hasta el commit, así dos pedidos simultáneos no crean dos barberías.
 	 */
 	@Transactional
@@ -56,6 +64,8 @@ public class BarberiaService {
 		}
 		barberia = guardar(barberia);
 		miembros.saveAndFlush(new MiembroBarberia(barberia, usuario, RolMiembro.DUENO));
+		suscripcionService.crearPrueba(barberia);
+		categoriaGastoService.crearPorDefecto(barberia);
 
 		return new BarberiaCreadaResponse(BarberiaResponse.de(barberia), tokenService.generarAccess(usuario));
 	}

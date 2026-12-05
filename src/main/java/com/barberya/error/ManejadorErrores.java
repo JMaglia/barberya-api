@@ -36,6 +36,8 @@ import com.barberya.barberia.SlugNoDisponibleException;
 import com.barberya.barberia.YaTieneBarberiaException;
 import com.barberya.gasto.ConflictoGastoException;
 import com.barberya.servicio.ServicioDuplicadoException;
+import com.barberya.suscripcion.ReservasSuspendidasException;
+import com.barberya.suscripcion.SuscripcionVencidaException;
 import com.barberya.turno.ConflictoTurnoException;
 import com.barberya.turno.FichaEnCursoException;
 import com.barberya.turno.ReservaEnBarberiaPropiaException;
@@ -217,6 +219,21 @@ public class ManejadorErrores {
 	@ExceptionHandler(ConflictoGastoException.class)
 	ProblemDetail conflictoGasto(ConflictoGastoException error) {
 		return problema(HttpStatus.CONFLICT, error.getTitulo(), error.getMessage());
+	}
+
+	/** 402 con {@code codigo}, para que el front mande a renovar sin leer el texto. */
+	@ExceptionHandler(SuscripcionVencidaException.class)
+	ResponseEntity<ProblemDetail> suscripcionVencida(SuscripcionVencidaException error) {
+		ProblemDetail problema = problema(HttpStatus.PAYMENT_REQUIRED, "Suscripción vencida", error.getMessage());
+		problema.setProperty("codigo", "SUSCRIPCION_VENCIDA");
+		return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(problema);
+	}
+
+	@ExceptionHandler(ReservasSuspendidasException.class)
+	ResponseEntity<ProblemDetail> reservasSuspendidas(ReservasSuspendidasException error) {
+		ProblemDetail problema = problema(HttpStatus.PAYMENT_REQUIRED, "Reservas suspendidas", error.getMessage());
+		problema.setProperty("codigo", "RESERVAS_SUSPENDIDAS");
+		return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(problema);
 	}
 
 	private static ProblemDetail problema(HttpStatus estado, String titulo, String detalle) {

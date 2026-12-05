@@ -73,6 +73,7 @@ public class SecurityConfig {
 						.requestMatchers("/api/v1/proveedores/**", "/api/v1/categorias-gasto/**", "/api/v1/gastos/**",
 								"/api/v1/gastos-fijos/**").hasRole("DUENO")
 						.requestMatchers("/api/v1/estadisticas/**").hasRole("DUENO")
+						.requestMatchers("/api/v1/suscripcion/**").hasRole("DUENO")
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(o -> o
 						.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))

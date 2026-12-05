@@ -19,7 +19,7 @@ class HistorialProveedorIntegracionTest extends ApiIntegracionTest {
 	@BeforeEach
 	void barberiaConProveedor() throws Exception {
 		token = duenoConBarberia("a@mail.com", "Barbería A");
-		categoria = crearId(token, "/api/v1/categorias-gasto", "{\"nombre\":\"Insumos\"}");
+		categoria = crearId(token, "/api/v1/categorias-gasto", "{\"nombre\":\"Productos\"}");
 		proveedor = crearId(token, "/api/v1/proveedores", "{\"nombre\":\"Distribuidora Sur\"}");
 	}
 
