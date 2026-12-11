@@ -86,7 +86,7 @@ class BarberiaIntegracionTest extends ApiIntegracionTest {
 	@Test
 	void slugsDeRutasDelClienteSonReservados() throws Exception {
 		String token = tokenDe(insertarUsuario("a@mail.com"));
-		for (String slug : new String[] { "ingresar", "completar-perfil", "dev" }) {
+		for (String slug : new String[] { "ingresar", "completar-perfil", "dev", "mi-cuenta" }) {
 			crearBarberia(token, """
 					{"nombre":"Mi barbería","telefono":"1122334455","slug":"%s"}
 					""".formatted(slug))
