@@ -195,7 +195,9 @@ public class ManejadorErrores {
 
 	@ExceptionHandler(ReservaEnBarberiaPropiaException.class)
 	ProblemDetail reservaEnBarberiaPropia(ReservaEnBarberiaPropiaException error) {
-		return problema(HttpStatus.BAD_REQUEST, "Reserva no permitida", error.getMessage());
+		ProblemDetail problema = problema(HttpStatus.BAD_REQUEST, "Reserva no permitida", error.getMessage());
+		problema.setProperty("codigo", "RESERVA_EN_BARBERIA_PROPIA");
+		return problema;
 	}
 
 	@ExceptionHandler(FichaEnCursoException.class)

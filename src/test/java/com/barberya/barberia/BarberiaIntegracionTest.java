@@ -84,6 +84,19 @@ class BarberiaIntegracionTest extends ApiIntegracionTest {
 	}
 
 	@Test
+	void slugsDeRutasDelClienteSonReservados() throws Exception {
+		String token = tokenDe(insertarUsuario("a@mail.com"));
+		for (String slug : new String[] { "ingresar", "completar-perfil", "dev" }) {
+			crearBarberia(token, """
+					{"nombre":"Mi barbería","telefono":"1122334455","slug":"%s"}
+					""".formatted(slug))
+					.andExpect(status().isConflict())
+					.andExpect(jsonPath("$.detail").value("Ese link no está disponible"));
+		}
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM barberias", Integer.class)).isZero();
+	}
+
+	@Test
 	void slugConFormatoInvalidoDa400() throws Exception {
 		String token = tokenDe(insertarUsuario("a@mail.com"));
 		for (String slug : new String[] { "Mi_Slug", "ab", "-juan", "juan--perez" }) {

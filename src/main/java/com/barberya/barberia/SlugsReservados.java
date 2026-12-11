@@ -17,7 +17,7 @@ public final class SlugsReservados {
 			"entrar", "salir", "recuperar", "restablecer", "verificar", "google", "reservar", "reserva",
 			"suscripcion", "pagos", "notificaciones", "legal", "blog", "nosotros", "mis-turnos", "turnos",
 			"barberia", "barberias", "servicios", "ayuda", "soporte", "contacto", "terminos", "privacidad",
-			"precios", "planes");
+			"precios", "planes", "ingresar", "completar-perfil", "dev");
 
 	private SlugsReservados() {
 	}
