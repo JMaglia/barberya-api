@@ -159,7 +159,8 @@ class ReservaIntegracionTest extends TurnoIntegracionBase {
 
 		reservar(tokenA, "barberia-a", servicioA, MIERCOLES, "10:00")
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.detail").value("Para cargar turnos en tu barbería usá la agenda"));
+				.andExpect(jsonPath("$.detail").value("Para cargar turnos en tu barbería usá la agenda"))
+				.andExpect(jsonPath("$.codigo").value("RESERVA_EN_BARBERIA_PROPIA"));
 		assertThat(contar("SELECT count(*) FROM clientes")).isZero();
 	}
 
