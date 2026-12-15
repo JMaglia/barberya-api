@@ -14,8 +14,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Corta con 402 a la barbería sin suscripción vigente. Las excepciones las responde ManejadorErrores.
- * Las rutas a las que se aplica cada modo están en {@link SuscripcionWebConfig}.
+ * Corta con 402 a la barbería sin suscripción vigente y con 403 a la que tiene un plan sin la función. Las
+ * excepciones las responde ManejadorErrores. Las rutas a las que se aplica cada modo están en {@link SuscripcionWebConfig}.
  */
 class SuscripcionInterceptor {
 
@@ -31,6 +31,21 @@ class SuscripcionInterceptor {
 				if (autenticacion instanceof JwtAuthenticationToken jwt && UsuarioActual.tieneBarberia(jwt.getToken())
 						&& !suscripcionService.estaVigente(UsuarioActual.barberiaId(jwt.getToken()))) {
 					throw new SuscripcionVencidaException();
+				}
+				return true;
+			}
+		};
+	}
+
+	/** Funciones que no están en todos los planes: mira el plan de la barbería del token. Va después de delBarbero. */
+	static HandlerInterceptor porFuncion(SuscripcionService suscripcionService, Funcion funcion) {
+		return new HandlerInterceptor() {
+			@Override
+			public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+				Authentication autenticacion = SecurityContextHolder.getContext().getAuthentication();
+				if (autenticacion instanceof JwtAuthenticationToken jwt && UsuarioActual.tieneBarberia(jwt.getToken())
+						&& !suscripcionService.incluye(UsuarioActual.barberiaId(jwt.getToken()), funcion)) {
+					throw new PlanInsuficienteException();
 				}
 				return true;
 			}

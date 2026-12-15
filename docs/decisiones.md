@@ -62,6 +62,10 @@ Registro de decisiones cerradas. Si algo cambia, se agrega una línea nueva con 
 - 2026-11-03: la factura C es la que BarberYA le emite al barbero por el pago de la suscripción, no por los
   cobros de los cortes. No va en V1; queda para la fase de cobro.
 - 2026-11-03: el acceso lo decide la suscripción; `barberias.activa` es solo una suspensión manual del admin.
+- 2026-12-15: dos planes, que reemplazan al Independiente de $9.900: Básico $24.000/mes (link de reservas, agenda, turnos
+  y clientes) y Pro $40.000/mes (todo lo del Básico más gastos variables y fijos, proveedores, categorías de gastos y
+  estadísticas del mes). El Básico no incluye gastos ni estadísticas del mes; el resumen de hoy está en los dos.
+- 2026-12-15: la prueba gratis pasa de 30 a 14 días y arranca en Pro, para que el barbero pruebe todo.
 
 ## Técnicas
 - Fechas en UTC; la app corre con `-Duser.timezone=UTC` (Windows manda el alias viejo

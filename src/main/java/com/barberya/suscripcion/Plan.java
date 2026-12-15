@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -29,6 +31,12 @@ public class Plan {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
+	/** Código estable: con él se decide qué funciones incluye. El nombre es solo para mostrar. */
+	@NotNull
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private CodigoPlan codigo;
+
 	@NotBlank
 	@Size(max = 50)
 	@Column(nullable = false, length = 50)
@@ -47,7 +55,8 @@ public class Plan {
 	@Column(nullable = false)
 	private boolean activo = true;
 
-	public Plan(String nombre, BigDecimal precioMensual, Integer maxBarberos) {
+	public Plan(CodigoPlan codigo, String nombre, BigDecimal precioMensual, Integer maxBarberos) {
+		this.codigo = codigo;
 		this.nombre = nombre;
 		this.precioMensual = precioMensual;
 		this.maxBarberos = maxBarberos;

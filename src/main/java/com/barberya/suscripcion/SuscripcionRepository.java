@@ -30,6 +30,10 @@ public interface SuscripcionRepository extends JpaRepository<Suscripcion, Long> 
 			""", nativeQuery = true)
 	boolean estaVigente(@Param("barberiaId") Long barberiaId, @Param("ahora") Instant ahora);
 
+	/** Plan de la suscripción viva. No mira la fecha de fin: de eso se ocupa {@link #estaVigente}. */
+	@Query("SELECT p.codigo FROM Suscripcion s JOIN s.plan p WHERE s.barberia.id = :barberiaId AND s.estado IN (PRUEBA, ACTIVA)")
+	Optional<CodigoPlan> findCodigoPlanVivo(@Param("barberiaId") Long barberiaId);
+
 	@Query(value = "SELECT id FROM barberias WHERE slug = :slug", nativeQuery = true)
 	Optional<Long> findIdDeBarberiaPorSlug(@Param("slug") String slug);
 

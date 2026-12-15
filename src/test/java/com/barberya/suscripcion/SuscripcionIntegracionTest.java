@@ -1,6 +1,7 @@
 package com.barberya.suscripcion;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -23,11 +24,11 @@ class SuscripcionIntegracionTest extends ApiIntegracionTest {
 
 	private static final String URL = "/api/v1/suscripcion";
 	private static final String VENCIDA = "Tu suscripción venció. Renovala para seguir usando BarberYA";
-	/** Lunes 16/11/2026 09:00 en Buenos Aires: la prueba va del 16/11 al 16/12 inclusive. */
+	/** Lunes 16/11/2026 09:00 en Buenos Aires: la prueba va del 16/11 al 30/11 inclusive. */
 	private static final Instant AHORA = Instant.parse("2026-11-16T12:00:00Z");
-	private static final LocalDate FIN_PRUEBA = LocalDate.of(2026, 12, 16);
-	/** 17/12 00:00 en Buenos Aires: el primer instante sin acceso. */
-	private static final Instant VENCIO = Instant.parse("2026-12-17T03:00:00Z");
+	private static final LocalDate FIN_PRUEBA = LocalDate.of(2026, 11, 30);
+	/** 01/12 00:00 en Buenos Aires: el primer instante sin acceso. */
+	private static final Instant VENCIO = Instant.parse("2026-12-01T03:00:00Z");
 
 	@Autowired
 	private RelojDeTest reloj;
@@ -47,19 +48,19 @@ class SuscripcionIntegracionTest extends ApiIntegracionTest {
 	// --- Alta con la barbería ---
 
 	@Test
-	void crearLaBarberiaArrancaLaPruebaDe30DiasYCreaLasCategoriasPorDefecto() throws Exception {
+	void crearLaBarberiaArrancaLaPruebaDe14DiasEnProYCreaLasCategoriasPorDefecto() throws Exception {
 		duenoConBarberia("a@mail.com", "Barbería A");
 		Long barberia = barberiaIdDeSlug("barberia-a");
 
 		Map<String, Object> fila = jdbc.queryForMap("""
-				SELECT p.nombre AS plan, s.estado, s.fecha_inicio, s.fecha_fin, s.proximo_cobro, s.mp_preapproval_id
+				SELECT p.codigo AS plan, s.estado, s.fecha_inicio, s.fecha_fin, s.proximo_cobro, s.mp_preapproval_id
 				FROM suscripciones s JOIN planes p ON p.id = s.plan_id WHERE s.barberia_id = ?
 				""", barberia);
 		assertThat(fila)
-				.containsEntry("plan", "Independiente")
+				.containsEntry("plan", "PRO")
 				.containsEntry("estado", "PRUEBA")
 				.containsEntry("fecha_inicio", java.sql.Date.valueOf("2026-11-16"))
-				.containsEntry("fecha_fin", java.sql.Date.valueOf("2026-12-16"))
+				.containsEntry("fecha_fin", java.sql.Date.valueOf("2026-11-30"))
 				.containsEntry("proximo_cobro", null)
 				.containsEntry("mp_preapproval_id", null);
 		assertThat(jdbc.queryForList("SELECT nombre FROM categorias_gasto WHERE barberia_id = ? ORDER BY nombre",
@@ -74,16 +75,18 @@ class SuscripcionIntegracionTest extends ApiIntegracionTest {
 
 		assertThat(jdbc.queryForMap("SELECT fecha_inicio::text AS inicio, fecha_fin::text AS fin FROM suscripciones"))
 				.containsEntry("inicio", "2026-11-30")
-				.containsEntry("fin", "2026-12-30");
+				.containsEntry("fin", "2026-12-14");
 	}
 
 	@Test
-	void laV2CargaElPlanIndependiente() {
-		assertThat(jdbc.queryForMap("SELECT nombre, precio_mensual, max_barberos, activo FROM planes"))
-				.containsEntry("nombre", "Independiente")
-				.containsEntry("precio_mensual", new BigDecimal("9900.00"))
-				.containsEntry("max_barberos", 1)
-				.containsEntry("activo", true);
+	void laV2CargaLosPlanesBasicoYPro() {
+		assertThat(jdbc.queryForList(
+				"SELECT codigo, nombre, precio_mensual, max_barberos, activo FROM planes ORDER BY precio_mensual"))
+				.containsExactly(
+						Map.of("codigo", "BASICO", "nombre", "Básico", "precio_mensual", new BigDecimal("24000.00"),
+								"max_barberos", 1, "activo", true),
+						Map.of("codigo", "PRO", "nombre", "Pro", "precio_mensual", new BigDecimal("40000.00"),
+								"max_barberos", 1, "activo", true));
 	}
 
 	// --- GET /suscripcion ---
@@ -94,15 +97,18 @@ class SuscripcionIntegracionTest extends ApiIntegracionTest {
 
 		getCon(token, URL)
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.plan").value("Independiente"))
-				.andExpect(jsonPath("$.precioMensual").value(9900.0))
+				.andExpect(jsonPath("$.plan").value("Pro"))
+				.andExpect(jsonPath("$.precioMensual").value(40000.0))
+				.andExpect(jsonPath("$.codigoPlan").value("PRO"))
+				.andExpect(jsonPath("$.funciones", contains("RESERVAS_ONLINE", "AGENDA", "TURNOS", "CLIENTES", "GASTOS",
+						"PROVEEDORES", "CATEGORIAS_GASTO", "ESTADISTICAS_MES")))
 				.andExpect(jsonPath("$.estado").value("PRUEBA"))
-				.andExpect(jsonPath("$.fechaFin").value("2026-12-16"))
-				.andExpect(jsonPath("$.diasRestantes").value(30))
+				.andExpect(jsonPath("$.fechaFin").value("2026-11-30"))
+				.andExpect(jsonPath("$.diasRestantes").value(14))
 				.andExpect(jsonPath("$.zonaHoraria").value("America/Argentina/Buenos_Aires"));
 
 		reloj.fijar(AHORA.plusSeconds(10 * 86400));
-		getCon(token, URL).andExpect(jsonPath("$.diasRestantes").value(20));
+		getCon(token, URL).andExpect(jsonPath("$.diasRestantes").value(4));
 
 		// El último día todavía tiene acceso, con 0 días restantes.
 		reloj.fijar(VENCIO.minusSeconds(1));
@@ -185,7 +191,7 @@ class SuscripcionIntegracionTest extends ApiIntegracionTest {
 	@Test
 	void laVencidaDeAnoAfectaABNiDejaVerSuSuscripcion() throws Exception {
 		String tokenA = duenoConBarberia("a@mail.com", "Barbería A");
-		reloj.fijar(AHORA.plusSeconds(20 * 86400));
+		reloj.fijar(AHORA.plusSeconds(7 * 86400));
 		String tokenB = duenoConBarberia("b@mail.com", "Barbería B");
 		Long servicioB = servicioConHorario(tokenB);
 		reloj.fijar(VENCIO);
@@ -194,7 +200,7 @@ class SuscripcionIntegracionTest extends ApiIntegracionTest {
 		getCon(tokenB, "/api/v1/servicios").andExpect(status().isOk());
 		getCon(tokenB, URL)
 				.andExpect(jsonPath("$.estado").value("PRUEBA"))
-				.andExpect(jsonPath("$.fechaFin").value("2027-01-05"));
+				.andExpect(jsonPath("$.fechaFin").value("2026-12-07"));
 		// Un barberiaId del front se ignora: cada uno ve la suya.
 		getCon(tokenA, URL + "?barberiaId=" + barberiaIdDeSlug("barberia-b"))
 				.andExpect(jsonPath("$.estado").value("VENCIDA"))
