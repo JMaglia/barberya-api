@@ -12,8 +12,8 @@ import com.barberya.auth.LimitadorIntentosEnMemoria;
 /**
  * Base para tests de integración sin {@code @Transactional}: vacía la base antes y después de cada test,
  * así no quedan datos commiteados en el contenedor compartido.
- * Truncar las dos tablas raíz con CASCADE alcanza a todas las demás, salvo {@code planes}: el plan lo carga la V2
- * y no pertenece a ninguna barbería.
+ * Truncar las dos tablas raíz con CASCADE alcanza a todas las demás, salvo {@code planes}: los carga la V2
+ * y no pertenecen a ninguna barbería.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest

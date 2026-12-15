@@ -80,6 +80,8 @@ class DatosDemoIntegracionTest extends IntegracionConLimpiezaTest {
 		assertThat(jdbc.queryForObject("SELECT estado FROM suscripciones WHERE barberia_id = ?", String.class,
 				barberiaId)).isEqualTo("PRUEBA");
 		assertThat(suscripcionService.estaVigente(barberiaId)).isTrue();
+		assertThat(jdbc.queryForObject("SELECT p.codigo FROM suscripciones s JOIN planes p ON p.id = s.plan_id "
+				+ "WHERE s.barberia_id = ?", String.class, barberiaId)).isEqualTo("PRO");
 
 		assertThat(contar("servicios")).isEqualTo(4);
 		assertThat(contar("horarios_atencion")).isEqualTo(12);

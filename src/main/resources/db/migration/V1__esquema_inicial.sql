@@ -9,6 +9,7 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 CREATE TABLE planes (
     id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    codigo         VARCHAR(20)   NOT NULL UNIQUE CHECK (codigo IN ('BASICO', 'PRO')),
     nombre         VARCHAR(50)   NOT NULL UNIQUE,
     precio_mensual NUMERIC(12,2) NOT NULL CHECK (precio_mensual >= 0),
     max_barberos   INT           NOT NULL CHECK (max_barberos > 0),

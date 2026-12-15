@@ -4,12 +4,14 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.barberya.barberia.Barberia;
 import com.barberya.error.RecursoNoEncontradoException;
+import com.barberya.suscripcion.dto.PlanResponse;
 import com.barberya.suscripcion.dto.SuscripcionResponse;
 
 /**
@@ -20,8 +22,9 @@ import com.barberya.suscripcion.dto.SuscripcionResponse;
 @Service
 public class SuscripcionService {
 
-	static final String PLAN_INICIAL = "Independiente";
-	static final int DIAS_PRUEBA = 30;
+	/** La prueba es del plan Pro, para que prueben todo. */
+	static final CodigoPlan PLAN_PRUEBA = CodigoPlan.PRO;
+	static final int DIAS_PRUEBA = 14;
 
 	private final SuscripcionRepository suscripciones;
 	private final PlanRepository planes;
@@ -33,11 +36,11 @@ public class SuscripcionService {
 		this.reloj = reloj;
 	}
 
-	/** Prueba gratis desde hoy (en la zona de la barbería); el último día con acceso es hoy + 30. */
+	/** Prueba gratis desde hoy (en la zona de la barbería); el último día con acceso es hoy + 14. */
 	@Transactional
 	public void crearPrueba(Barberia barberia) {
-		Plan plan = planes.findByNombre(PLAN_INICIAL)
-				.orElseThrow(() -> new IllegalStateException("Falta el plan " + PLAN_INICIAL + " (migración V2)"));
+		Plan plan = planes.findByCodigo(PLAN_PRUEBA)
+				.orElseThrow(() -> new IllegalStateException("Falta el plan " + PLAN_PRUEBA + " (migración V2)"));
 		LocalDate hoy = hoy(barberia);
 		Suscripcion suscripcion = new Suscripcion(barberia, plan, hoy);
 		suscripcion.setFechaFin(hoy.plusDays(DIAS_PRUEBA));
@@ -49,6 +52,7 @@ public class SuscripcionService {
 		Suscripcion suscripcion = suscripciones.findUltimaDeBarberia(barberiaId)
 				.orElseThrow(() -> new RecursoNoEncontradoException("No encontramos tu suscripción"));
 		Barberia barberia = suscripcion.getBarberia();
+		Plan plan = suscripcion.getPlan();
 		LocalDate hoy = hoy(barberia);
 		LocalDate fin = suscripcion.getFechaFin();
 		boolean viva = suscripcion.getEstado() == EstadoSuscripcion.PRUEBA
@@ -57,13 +61,27 @@ public class SuscripcionService {
 				: suscripcion.getEstado();
 		int diasRestantes = fin == null || estado == EstadoSuscripcion.VENCIDA || estado == EstadoSuscripcion.CANCELADA
 				? 0 : (int) Math.max(0, ChronoUnit.DAYS.between(hoy, fin));
-		return new SuscripcionResponse(suscripcion.getPlan().getNombre(), suscripcion.getPlan().getPrecioMensual(),
-				estado, fin, diasRestantes, barberia.getZonaHoraria());
+		return new SuscripcionResponse(plan.getNombre(), plan.getPrecioMensual(), estado, fin, diasRestantes,
+				barberia.getZonaHoraria(), plan.getCodigo(), plan.getCodigo().funciones());
 	}
 
 	@Transactional(readOnly = true)
 	public boolean estaVigente(Long barberiaId) {
 		return suscripciones.estaVigente(barberiaId, reloj.instant());
+	}
+
+	/** El plan de la suscripción viva incluye la función. No controla el vencimiento: ver {@link #estaVigente}. */
+	@Transactional(readOnly = true)
+	public boolean incluye(Long barberiaId, Funcion funcion) {
+		return suscripciones.findCodigoPlanVivo(barberiaId).map(plan -> plan.incluye(funcion)).orElse(false);
+	}
+
+	/** Planes que se pueden contratar, del más barato al más caro. */
+	@Transactional(readOnly = true)
+	public List<PlanResponse> listarPlanes() {
+		return planes.findByActivoTrueOrderByPrecioMensualAsc().stream()
+				.map(p -> new PlanResponse(p.getCodigo(), p.getNombre(), p.getPrecioMensual(), p.getCodigo().funciones()))
+				.toList();
 	}
 
 	/** Barbería del link público. Un slug que no existe da true, así el 404 lo sigue dando el controller. */

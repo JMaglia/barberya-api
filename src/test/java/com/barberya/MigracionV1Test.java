@@ -102,7 +102,7 @@ class MigracionV1Test extends IntegracionConLimpiezaTest {
 	void unaSegundaSuscripcionActivaEnLaMismaBarberiaSeRechaza() {
 		Long barberiaId = crearBarberia("uno");
 		Long planId = jdbc.queryForObject(
-				"SELECT id FROM planes WHERE nombre = 'Independiente'", Long.class);
+				"SELECT id FROM planes WHERE codigo = 'PRO'", Long.class);
 		insertarSuscripcionActiva(barberiaId, planId);
 
 		assertRechazo(() -> insertarSuscripcionActiva(barberiaId, planId),
@@ -156,7 +156,7 @@ class MigracionV1Test extends IntegracionConLimpiezaTest {
 	@Test
 	void borrarUnaBarberiaEliminaTodasSusFilasYNoTocaLasDeOtra() {
 		Long planId = jdbc.queryForObject(
-				"SELECT id FROM planes WHERE nombre = 'Independiente'", Long.class);
+				"SELECT id FROM planes WHERE codigo = 'PRO'", Long.class);
 		Barberia aBorrar = crearBarberiaConTodosSusDatos("uno", planId);
 		Barberia otra = crearBarberiaConTodosSusDatos("dos", planId);
 		Map<String, Integer> filasAntes = contarFilasPorTabla(aBorrar.id());
@@ -173,9 +173,9 @@ class MigracionV1Test extends IntegracionConLimpiezaTest {
 		assertThat(contarFilasPorTabla(otra.id())).isEqualTo(filasDeLaOtraAntes);
 		// El total por tabla descarta filas sueltas que los filtros por barbería no llegarían a ver.
 		filasAntes.keySet().forEach(tabla -> assertThat(contar("SELECT count(*) FROM " + tabla)).as(tabla).isEqualTo(1));
-		// La cuenta del usuario y el plan no son de la barbería: sobreviven al borrado.
+		// La cuenta del usuario y los planes no son de la barbería: sobreviven al borrado.
 		assertThat(contar("SELECT count(*) FROM usuarios")).isEqualTo(2);
-		assertThat(contar("SELECT count(*) FROM planes")).isEqualTo(1);
+		assertThat(contar("SELECT count(*) FROM planes")).isEqualTo(2);
 	}
 
 	/** Comprueba el motivo exacto del rechazo, para que un insert mal armado no haga pasar el test. */
@@ -264,7 +264,7 @@ class MigracionV1Test extends IntegracionConLimpiezaTest {
 				""", barberia.id(), planId, java.sql.Date.valueOf(LocalDate.of(2026, 11, 3)));
 		jdbc.update("""
 				INSERT INTO pagos_suscripcion (suscripcion_id, monto, estado, referencia_externa)
-				VALUES (?, 9900.00, 'APROBADO', ?)
+				VALUES (?, 40000.00, 'APROBADO', ?)
 				""", suscripcionId, "mp-" + sufijo);
 		return barberia;
 	}

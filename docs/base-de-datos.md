@@ -22,6 +22,7 @@ Modelo de datos de BarberYA (PostgreSQL 16). Parte de `docs/Informacion_BD.pdf`;
 | Columna | Tipo | Restricciones |
 |---|---|---|
 | `id` | `BIGINT` | PK |
+| `codigo` | `VARCHAR(20)` | NN, UQ, `CHECK`: `BASICO`, `PRO`. Qué funciones incluye cada uno lo define el backend (`CodigoPlan`) |
 | `nombre` | `VARCHAR(50)` | NN, UQ |
 | `precio_mensual` | `NUMERIC(12,2)` | NN, `>= 0` |
 | `max_barberos` | `INT` | NN, `> 0` |

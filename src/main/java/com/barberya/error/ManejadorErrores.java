@@ -36,6 +36,7 @@ import com.barberya.barberia.SlugNoDisponibleException;
 import com.barberya.barberia.YaTieneBarberiaException;
 import com.barberya.gasto.ConflictoGastoException;
 import com.barberya.servicio.ServicioDuplicadoException;
+import com.barberya.suscripcion.PlanInsuficienteException;
 import com.barberya.suscripcion.ReservasSuspendidasException;
 import com.barberya.suscripcion.SuscripcionVencidaException;
 import com.barberya.turno.ConflictoTurnoException;
@@ -229,6 +230,14 @@ public class ManejadorErrores {
 		ProblemDetail problema = problema(HttpStatus.PAYMENT_REQUIRED, "Suscripción vencida", error.getMessage());
 		problema.setProperty("codigo", "SUSCRIPCION_VENCIDA");
 		return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(problema);
+	}
+
+	/** 403 con {@code codigo}, para que el front ofrezca el plan Pro y no lo confunda con falta de permisos. */
+	@ExceptionHandler(PlanInsuficienteException.class)
+	ProblemDetail planInsuficiente(PlanInsuficienteException error) {
+		ProblemDetail problema = problema(HttpStatus.FORBIDDEN, "Plan insuficiente", error.getMessage());
+		problema.setProperty("codigo", "PLAN_INSUFICIENTE");
+		return problema;
 	}
 
 	@ExceptionHandler(ReservasSuspendidasException.class)
