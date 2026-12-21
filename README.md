@@ -50,3 +50,58 @@ docker compose up -d postgres
 ```
 
 Al arrancar, Flyway vuelve a crear el esquema y, con el perfil `demo`, se cargan datos nuevos.
+
+## Deploy
+
+Producción: contenedor Docker en Render (plan Free, 512 MB) y PostgreSQL 16 en Neon (São Paulo, con SSL).
+Flyway crea el esquema al arrancar. Los tests no corren en el build de la imagen (necesitan Docker para
+Testcontainers): correr `./mvnw test` antes de mergear.
+
+### Variables de entorno
+
+| Variable | Para qué sirve |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod`. Apaga Swagger y la integración con Docker Compose, y exige las variables de abajo. |
+| `SPRING_DATASOURCE_URL` | JDBC de Neon con SSL: `jdbc:postgresql://<host>.sa-east-1.aws.neon.tech/<base>?sslmode=require`. Usar el host directo, no el `-pooler` (Flyway usa locks de sesión). |
+| `SPRING_DATASOURCE_USERNAME` | Usuario de la base. |
+| `SPRING_DATASOURCE_PASSWORD` | Contraseña de la base. |
+| `JWT_SECRET` | Firma de los access tokens (HS256). Mínimo 32 bytes: `openssl rand -base64 48`. Cambiarlo cierra todas las sesiones. |
+| `GOOGLE_CLIENT_ID` | Client ID de OAuth de Google (tipo web). Los ID tokens del login con Google tienen que traerlo. |
+| `FRONT_URL` | Origen del front, sin `/` final. Se usa para CORS y para los links de los mails. |
+| `MAIL_HOST` | Servidor SMTP. Obligatorio en `prod`: sin él la app no arranca. |
+| `MAIL_PORT` | Puerto SMTP (587 con STARTTLS). |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | Credenciales SMTP del proveedor. |
+| `MAIL_SMTP_AUTH` | `true` si el SMTP pide usuario y contraseña. |
+| `MAIL_STARTTLS` | `true` para exigir STARTTLS. |
+| `MAIL_FROM` | Remitente, con dominio verificado en el proveedor. Ej.: `BarberYA <no-responder@barberya.app>`. |
+| `PORT` | La pone Render; no cargarla. Sin ella, la app escucha en 8080. |
+
+Nunca commitear valores reales: van solo en el panel de Render.
+
+### Render
+
+- Tipo: Web Service desde el `Dockerfile` de la raíz.
+- Health check: `/actuator/health` (público, responde solo `{"status":"UP"}`; no consulta la base, para que
+  Neon pueda suspenderse).
+- La app toma la IP del cliente del primer valor de `X-Forwarded-For` (`server.forward-headers-strategy=framework`),
+  y con ella aplica los límites de intentos por IP. **El proxy de Cloudflare que está adelante tiene que PISAR
+  `X-Forwarded-For` con la IP real del cliente (`CF-Connecting-IP`), no agregarle valores**: si lo agrega, un
+  cliente puede mandar uno inventado y esquivar los límites por IP.
+- El front llama a la API por un proxy en su mismo sitio (`/api/*` → Render), sin reescribir el path: la cookie
+  del refresh tiene `Path=/api/v1/auth` y no fija `Domain`.
+
+### Probar la imagen en local
+
+```powershell
+docker build -t barberya-api .
+docker compose up -d postgres mailpit
+docker run --rm -p 10000:10000 `
+  -e PORT=10000 -e SPRING_PROFILES_ACTIVE=prod `
+  -e SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:5433/barberya `
+  -e SPRING_DATASOURCE_USERNAME=barberya -e SPRING_DATASOURCE_PASSWORD=barberya `
+  -e JWT_SECRET=<secreto de prueba de 32 bytes o más> -e GOOGLE_CLIENT_ID=prueba `
+  -e FRONT_URL=http://localhost:5173 -e MAIL_HOST=host.docker.internal -e MAIL_PORT=1025 `
+  barberya-api
+```
+
+Y en otra terminal: `curl http://localhost:10000/actuator/health` → `{"status":"UP"}`.

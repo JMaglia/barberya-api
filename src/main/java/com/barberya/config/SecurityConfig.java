@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -64,6 +65,8 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/api/v1/auth/**", "/api/v1/public/**").permitAll()
 						.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+						// Health check de Render. El resto de /actuator no está expuesto.
+						.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
 						// Reservar y cancelar como cliente: cualquier usuario logueado, sin rol.
 						.requestMatchers("/api/v1/barberias/*/turnos", "/api/v1/mis-turnos/**").authenticated()
 						// La barbería del token y sus datos: solo el dueño. POST /barberias (onboarding) no exige rol.
