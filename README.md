@@ -51,9 +51,12 @@ docker compose up -d postgres
 
 Al arrancar, Flyway vuelve a crear el esquema y, con el perfil `demo`, se cargan datos nuevos.
 
+También hace falta al cambiar la versión de Postgres en `compose.yaml` (por ejemplo, al pasar de 16 a 18):
+los datos de una versión no sirven para la otra.
+
 ## Deploy
 
-Producción: contenedor Docker en Render (plan Free, 512 MB) y PostgreSQL 16 en Neon (São Paulo, con SSL).
+Producción: contenedor Docker en Render (plan Free, 512 MB) y PostgreSQL 18 en Neon (São Paulo, con SSL).
 Flyway crea el esquema al arrancar. Los tests no corren en el build de la imagen (necesitan Docker para
 Testcontainers): correr `./mvnw test` antes de mergear.
 
