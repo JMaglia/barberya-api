@@ -18,7 +18,7 @@ Decisiones de producto y su porqué: @docs/decisiones.md
 
 ## Stack
 - Java 21, Spring Boot 4, Maven
-- PostgreSQL 16 (Docker Compose en desarrollo)
+- PostgreSQL 18 (Docker Compose en desarrollo, Testcontainers en tests, Neon en producción)
 - Flyway (`src/main/resources/db/migration`), `spring.jpa.hibernate.ddl-auto=validate`
 - Spring Data JPA, Spring Security con JWT de acceso + refresh token en cookie httpOnly,
   rotado en cada uso. Login con Google y con mail.

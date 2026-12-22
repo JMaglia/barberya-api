@@ -73,6 +73,7 @@ Registro de decisiones cerradas. Si algo cambia, se agrega una línea nueva con 
 - PostgreSQL 16, Flyway, Testcontainers. Docker Compose para la base local.
 - 2026-11-17: el horario semanal no admite `24:00` ni franjas que crucen la medianoche (`LocalTime` no tiene `24:00`):
   la última hora de cierre posible es `23:55`. Alcanza para las barberías del piloto; si alguna cierra más tarde, se revisa.
+- 2026-12-21: PostgreSQL 18 en todos lados: local (Docker Compose), tests (Testcontainers) y producción (Neon).
 - 2026-12-21: se sube ya un entorno de prueba gratis para probar entre los dos; los planes pagos se contratan al lanzar.
 - 2026-12-21: front en Cloudflare Pages (Free), por ahora sin dominio propio: `barberya.pages.dev` (nombre a confirmar
   por Manu).

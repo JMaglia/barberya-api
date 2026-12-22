@@ -1,6 +1,6 @@
 # Base de datos
 
-Modelo de datos de BarberYA (PostgreSQL 16). Parte de `docs/Informacion_BD.pdf`; donde difieran, manda este archivo.
+Modelo de datos de BarberYA (PostgreSQL 18). Parte de `docs/Informacion_BD.pdf`; donde difieran, manda este archivo.
 
 **19 tablas:** 18 van en V1 y 1 (`barbero_servicios`) queda para v2 (ver [v2, no va en V1](#v2-no-va-en-v1)).
 
