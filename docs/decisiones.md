@@ -74,3 +74,21 @@ Registro de decisiones cerradas. Si algo cambia, se agrega una línea nueva con 
 - 2026-11-17: el horario semanal no admite `24:00` ni franjas que crucen la medianoche (`LocalTime` no tiene `24:00`):
   la última hora de cierre posible es `23:55`. Alcanza para las barberías del piloto; si alguna cierra más tarde, se revisa.
 - 2026-12-21: PostgreSQL 18 en todos lados: local (Docker Compose), tests (Testcontainers) y producción (Neon).
+- 2026-12-21: se sube ya un entorno de prueba gratis para probar entre los dos; los planes pagos se contratan al lanzar.
+- 2026-12-21: front en Cloudflare Pages (Free), por ahora sin dominio propio: `barberya.pages.dev` (nombre a confirmar
+  por Manu).
+- 2026-12-21: back en Render Free, región Virginia, contenedor Docker: `https://barberya-api-1.onrender.com`. Se duerme
+  a los 15 min sin tráfico y el arranque en frío tarda ~3 min.
+- 2026-12-21: base en Neon Free, región São Paulo. Neon creó PostgreSQL 18 (en local y en los tests usamos 16; pendiente
+  alinear).
+- 2026-12-21: mails con Brevo Free (300 por día) y un Gmail del proyecto como remitente, mientras no haya dominio. Con
+  dominio, Resend.
+- 2026-12-21: login sin dominio propio: el front llama a la API por un proxy en Cloudflare Pages (`/api/*` → Render)
+  para que front y API queden en el mismo sitio y la cookie del refresh (`SameSite=Lax`) funcione. El proxy pisa
+  `X-Forwarded-For` con `CF-Connecting-IP`.
+- 2026-12-21: el dominio `barberya.com.ar` (nic.ar) queda postergado. Al comprarlo: DNS en Cloudflare,
+  `api.barberya.com.ar` para el back y Resend para los mails.
+- 2026-12-21: al lanzar, el back pasa a Fly.io São Paulo (~US$10/mes, siempre prendido) y la base a Neon Launch (pago
+  por uso, ~US$10–20/mes).
+- 2026-12-21: PROPUESTA (a confirmar con Manu): `V1` y `V2` se congelan cuando haya base de producción con datos reales,
+  no con este entorno de prueba. Mientras tanto, si cambian, se borra y se recrea la base de Neon.
