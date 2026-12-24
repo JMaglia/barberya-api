@@ -19,13 +19,17 @@ public class MisTurnosService {
 
 	private final TurnoRepository turnos;
 	private final Clock reloj;
+	private final CompletadoAutomatico completadoAutomatico;
 
-	public MisTurnosService(TurnoRepository turnos, Clock reloj) {
+	public MisTurnosService(TurnoRepository turnos, Clock reloj, CompletadoAutomatico completadoAutomatico) {
 		this.turnos = turnos;
 		this.reloj = reloj;
+		this.completadoAutomatico = completadoAutomatico;
 	}
 
+	@Transactional
 	public PaginaResponse<MiTurnoResponse> listar(Long usuarioId, AlcanceMisTurnos alcance, int page, int size) {
+		completadoAutomatico.completarVencidosDeUsuario(usuarioId);
 		Instant ahora = reloj.instant();
 		PageRequest pagina = PageRequest.of(page, size);
 		Page<Turno> resultado = switch (alcance) {

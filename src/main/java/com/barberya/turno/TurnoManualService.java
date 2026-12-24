@@ -50,17 +50,19 @@ public class TurnoManualService {
 	private final TurnoRepository turnos;
 	private final ClienteService clienteService;
 	private final DisponibilidadService disponibilidadService;
+	private final CompletadoAutomatico completadoAutomatico;
 	private final Clock reloj;
 
 	public TurnoManualService(BarberiaRepository barberias, MiembroBarberiaRepository miembros,
 			ServicioRepository servicios, TurnoRepository turnos, ClienteService clienteService,
-			DisponibilidadService disponibilidadService, Clock reloj) {
+			DisponibilidadService disponibilidadService, CompletadoAutomatico completadoAutomatico, Clock reloj) {
 		this.barberias = barberias;
 		this.miembros = miembros;
 		this.servicios = servicios;
 		this.turnos = turnos;
 		this.clienteService = clienteService;
 		this.disponibilidadService = disponibilidadService;
+		this.completadoAutomatico = completadoAutomatico;
 		this.reloj = reloj;
 	}
 
@@ -110,7 +112,12 @@ public class TurnoManualService {
 		if (disponibilidadService.pisaBloqueo(miembroId, inicio, fin)) {
 			advertencias.add(AdvertenciaTurno.PISA_BLOQUEO);
 		}
-		return new TurnoCargadoResponse(TurnoAgendaResponse.de(turno, ZoneId.of(barberia.getZonaHoraria())),
+		if (!fin.isAfter(ahora)) {
+			// Cargado ya terminado: se completa ahora, con su cobro. Se vuelve a leer porque la sentencia vacía el contexto.
+			completadoAutomatico.completarVencidos(barberiaId);
+			turno = turnos.findById(turno.getId()).orElseThrow();
+		}
+		return new TurnoCargadoResponse(TurnoAgendaResponse.de(turno, ZoneId.of(barberia.getZonaHoraria()), ahora),
 				List.copyOf(advertencias));
 	}
 

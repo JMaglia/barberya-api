@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -111,6 +112,37 @@ public interface TurnoRepository extends JpaRepository<Turno, Long> {
 			WHERE t.barberia.id = :barberiaId AND t.cliente.id = :clienteId
 			""")
 	ResumenTurnosCliente resumenDeCliente(@Param("barberiaId") Long barberiaId, @Param("clienteId") Long clienteId);
+
+	/**
+	 * La regla de {@link CompletadoAutomatico}: los CONFIRMADO de la barbería cuyo fin ya pasó quedan COMPLETADO, cada uno
+	 * con su cobro (precio del turno, sin medio de pago, {@code cobrado_en} = fin). {@code inicio < ahora} es redundante
+	 * (fin > inicio) y deja usar {@code ix_turnos_barberia_inicio}. Devuelve cuántos cobros insertó.
+	 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query(nativeQuery = true, value = """
+			WITH vencidos AS (
+			    UPDATE turnos SET estado = 'COMPLETADO'
+			    WHERE barberia_id = :barberiaId AND estado = 'CONFIRMADO' AND inicio < :ahora AND fin <= :ahora
+			    RETURNING id, barberia_id, precio, fin)
+			INSERT INTO cobros (barberia_id, turno_id, monto, cobrado_en)
+			SELECT barberia_id, id, precio, fin FROM vencidos
+			ON CONFLICT (turno_id) DO NOTHING
+			""")
+	int completarVencidosDeBarberia(@Param("barberiaId") Long barberiaId, @Param("ahora") Instant ahora);
+
+	/** Lo mismo que {@link #completarVencidosDeBarberia}, para todas las fichas del usuario (Mis turnos). */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query(nativeQuery = true, value = """
+			WITH vencidos AS (
+			    UPDATE turnos SET estado = 'COMPLETADO'
+			    WHERE cliente_id IN (SELECT id FROM clientes WHERE usuario_id = :usuarioId)
+			      AND estado = 'CONFIRMADO' AND inicio < :ahora AND fin <= :ahora
+			    RETURNING id, barberia_id, precio, fin)
+			INSERT INTO cobros (barberia_id, turno_id, monto, cobrado_en)
+			SELECT barberia_id, id, precio, fin FROM vencidos
+			ON CONFLICT (turno_id) DO NOTHING
+			""")
+	int completarVencidosDeUsuario(@Param("usuarioId") Long usuarioId, @Param("ahora") Instant ahora);
 
 	/** Historial de una ficha, más recientes primero, con el servicio (sin N+1). */
 	@Query(value = """

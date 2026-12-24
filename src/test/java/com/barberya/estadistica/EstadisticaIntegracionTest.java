@@ -136,8 +136,35 @@ class EstadisticaIntegracionTest extends TurnoIntegracionBase {
 	}
 
 	@Test
-	void revertirUnCompletadoLoSacaDeLaFacturacion() throws Exception {
+	void unConfirmadoQueTerminoCuentaSoloYMarcarloNoVinoLoSaca() throws Exception {
 		Long turno = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "08:00", "08:30", "CONFIRMADO", "5000");
+		insertarTurno(barberiaA, clienteA, servicioA, LUNES, "10:00", "10:30", "CONFIRMADO", "5000");
+
+		getCon(tokenA, MES)
+				.andExpect(jsonPath("$.facturacion").value(5000))
+				.andExpect(jsonPath("$.cortes").value(1))
+				.andExpect(jsonPath("$.noVinieron").value(0));
+		getCon(tokenA, HOY)
+				.andExpect(jsonPath("$.facturado").value(5000))
+				.andExpect(jsonPath("$.turnos.total").value(2))
+				.andExpect(jsonPath("$.turnos.completados").value(1))
+				.andExpect(jsonPath("$.turnos.pendientes").value(1));
+
+		postCon(tokenA, "/api/v1/turnos/" + turno + "/ausente").andExpect(status().isOk());
+
+		getCon(tokenA, MES)
+				.andExpect(jsonPath("$.facturacion").value(0))
+				.andExpect(jsonPath("$.cortes").value(0))
+				.andExpect(jsonPath("$.noVinieron").value(1));
+		getCon(tokenA, HOY)
+				.andExpect(jsonPath("$.facturado").value(0))
+				.andExpect(jsonPath("$.turnos.completados").value(0));
+	}
+
+	@Test
+	void revertirUnCompletadoEnCursoLoSacaDeLaFacturacion() throws Exception {
+		// 09:00 a 09:30: en curso, se completa a mano antes de que termine.
+		Long turno = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "09:00", "09:30", "CONFIRMADO", "5000");
 		postCon(tokenA, "/api/v1/turnos/" + turno + "/completar").andExpect(status().isOk());
 
 		getCon(tokenA, MES)

@@ -239,10 +239,26 @@ class TurnoManualIntegracionTest extends TurnoIntegracionBase {
 	// --- Límites de inicio ---
 
 	@Test
-	void unTurnoQueEmpezoHaceDosHorasSeCargaYSePuedeCompletar() throws Exception {
+	void unTurnoQueYaTerminoSeCargaCompletadoConSuCobro() throws Exception {
 		String json = cargar(tokenA, nuevo(LUNES, "07:00"), null)
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.advertencias", Matchers.contains("FUERA_DE_HORARIO")))
+				.andExpect(jsonPath("$.turno.estado").value("COMPLETADO"))
+				.andExpect(jsonPath("$.turno.puedeMarcarAusente").value(true))
+				.andReturn().getResponse().getContentAsString();
+		Long turno = ((Number) JsonPath.read(json, "$.turno.id")).longValue();
+
+		assertThat(contar("SELECT count(*) FROM cobros WHERE turno_id = ?", turno)).isEqualTo(1);
+		postCon(tokenA, URL + "/" + turno + "/completar")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.codigo").value("ESTADO_INVALIDO"));
+	}
+
+	@Test
+	void unTurnoEnCursoSeCargaConfirmadoYSePuedeCompletar() throws Exception {
+		String json = cargar(tokenA, nuevo(LUNES, "08:45"), null)
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.turno.estado").value("CONFIRMADO"))
 				.andReturn().getResponse().getContentAsString();
 		Long turno = ((Number) JsonPath.read(json, "$.turno.id")).longValue();
 

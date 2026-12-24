@@ -1,5 +1,6 @@
 package com.barberya.agenda;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -17,6 +18,7 @@ import com.barberya.barberia.Barberia;
 import com.barberya.barberia.BarberiaRepository;
 import com.barberya.error.DatosInvalidosException;
 import com.barberya.error.RecursoNoEncontradoException;
+import com.barberya.turno.CompletadoAutomatico;
 import com.barberya.turno.Turno;
 import com.barberya.turno.TurnoRepository;
 import com.barberya.turno.dto.TurnoAgendaResponse;
@@ -31,14 +33,20 @@ public class AgendaService {
 	private final BarberiaRepository barberias;
 	private final TurnoRepository turnos;
 	private final BloqueoAgendaRepository bloqueos;
+	private final CompletadoAutomatico completadoAutomatico;
+	private final Clock reloj;
 
-	public AgendaService(BarberiaRepository barberias, TurnoRepository turnos, BloqueoAgendaRepository bloqueos) {
+	public AgendaService(BarberiaRepository barberias, TurnoRepository turnos, BloqueoAgendaRepository bloqueos,
+			CompletadoAutomatico completadoAutomatico, Clock reloj) {
 		this.barberias = barberias;
 		this.turnos = turnos;
 		this.bloqueos = bloqueos;
+		this.completadoAutomatico = completadoAutomatico;
+		this.reloj = reloj;
 	}
 
-	@Transactional(readOnly = true)
+	/** Escribe: antes de leer completa los turnos vencidos ({@link CompletadoAutomatico}). */
+	@Transactional
 	public AgendaResponse ver(Long barberiaId, Long miembroId, LocalDate desde, LocalDate hasta,
 			boolean incluirCancelados) {
 		if (hasta.isBefore(desde)) {
@@ -47,6 +55,8 @@ public class AgendaService {
 		if (ChronoUnit.DAYS.between(desde, hasta) + 1 > DIAS_MAXIMOS) {
 			throw new DatosInvalidosException("hasta", "El rango puede ser de hasta " + DIAS_MAXIMOS + " días");
 		}
+		completadoAutomatico.completarVencidos(barberiaId);
+		Instant ahora = reloj.instant();
 		Barberia barberia = barberias.findById(barberiaId)
 				.orElseThrow(() -> new RecursoNoEncontradoException("No encontramos tu barbería"));
 		ZoneId zona = ZoneId.of(barberia.getZonaHoraria());
@@ -63,7 +73,7 @@ public class AgendaService {
 			Instant finDia = dia.plusDays(1).atStartOfDay(zona).toInstant();
 			List<TurnoAgendaResponse> turnosDia = turnosRango.stream()
 					.filter(t -> t.getInicio().atZone(zona).toLocalDate().equals(dia))
-					.map(t -> TurnoAgendaResponse.de(t, zona))
+					.map(t -> TurnoAgendaResponse.de(t, zona, ahora))
 					.toList();
 			List<BloqueoDia> bloqueosDia = bloqueosRango.stream()
 					.filter(b -> b.getInicio().isBefore(finDia) && b.getFin().isAfter(inicioDia))

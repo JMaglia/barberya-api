@@ -14,9 +14,14 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.test.web.servlet.ResultActions;
+
 import com.jayway.jsonpath.JsonPath;
 
-/** Completar, ausente y revertir. El reloj está en el lunes a las 09:00: los turnos de las 09:00 ya empezaron. */
+/**
+ * Completar, ausente, revertir y el autocompletado de los turnos que terminan. El reloj está en el lunes a las 09:00:
+ * los turnos de las 09:00 ya empezaron y los que terminan hasta las 09:00 se completan solos.
+ */
 class EstadoTurnoIntegracionTest extends TurnoIntegracionBase {
 
 	private Long clienteA;
@@ -102,17 +107,118 @@ class EstadoTurnoIntegracionTest extends TurnoIntegracionBase {
 	}
 
 	@Test
-	void ausenteAntesDeQueEmpieceOSinEstarConfirmadoDa409() throws Exception {
+	void ausenteAntesDeQueEmpieceOCanceladoOYaAusenteDa409() throws Exception {
 		Long futuro = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "10:00", "10:30", "CONFIRMADO", "5000");
 		postCon(tokenA, url(futuro, "ausente"))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.codigo").value("TODAVIA_NO_EMPEZO"));
 
-		Long completado = turnoDeLas9("COMPLETADO");
-		postCon(tokenA, url(completado, "ausente"))
+		Long cancelado = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "08:00", "08:30", "CANCELADO", "5000");
+		postCon(tokenA, url(cancelado, "ausente"))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.codigo").value("ESTADO_INVALIDO"));
-		assertThat(estado(completado)).isEqualTo("COMPLETADO");
+		assertThat(estado(cancelado)).isEqualTo("CANCELADO");
+
+		Long ausente = turnoDeLas9("AUSENTE");
+		postCon(tokenA, url(ausente, "ausente"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.codigo").value("ESTADO_INVALIDO"));
+	}
+
+	// --- Autocompletado ---
+
+	@Test
+	void unConfirmadoQueTerminoSeCompletaSoloConSuCobroAlConsultarLaAgenda() throws Exception {
+		Long terminado = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "08:00", "08:30", "CONFIRMADO", "5000");
+		// Termina justo ahora (09:00): también cuenta.
+		Long justo = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "08:30", "09:00", "CONFIRMADO", "4000");
+		Long enCurso = turnoDeLas9("CONFIRMADO");
+		Long cancelado = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "07:00", "07:30", "CANCELADO", "5000");
+
+		agendaDelLunes()
+				.andExpect(jsonPath("$.dias[0].turnos[0].id").value(terminado))
+				.andExpect(jsonPath("$.dias[0].turnos[0].estado").value("COMPLETADO"))
+				.andExpect(jsonPath("$.dias[0].turnos[0].puedeMarcarAusente").value(true))
+				.andExpect(jsonPath("$.dias[0].turnos[0].ausenteHasta").value("2026-11-23T08:30:00-03:00"))
+				.andExpect(jsonPath("$.dias[0].turnos[1].estado").value("COMPLETADO"))
+				.andExpect(jsonPath("$.dias[0].turnos[2].id").value(enCurso))
+				.andExpect(jsonPath("$.dias[0].turnos[2].estado").value("CONFIRMADO"))
+				.andExpect(jsonPath("$.dias[0].turnos[2].puedeMarcarAusente").value(true));
+
+		assertThat(estado(terminado)).isEqualTo("COMPLETADO");
+		assertThat(estado(justo)).isEqualTo("COMPLETADO");
+		assertThat(estado(enCurso)).isEqualTo("CONFIRMADO");
+		assertThat(estado(cancelado)).isEqualTo("CANCELADO");
+		Map<String, Object> cobro = jdbc.queryForMap("SELECT barberia_id, monto, metodo FROM cobros WHERE turno_id = ?",
+				terminado);
+		assertThat(cobro.get("barberia_id")).isEqualTo(barberiaA);
+		assertThat((BigDecimal) cobro.get("monto")).isEqualByComparingTo("5000");
+		assertThat(cobro.get("metodo")).isNull();
+		assertThat(jdbc.queryForObject("SELECT cobrado_en FROM cobros WHERE turno_id = ?", OffsetDateTime.class,
+				terminado).toInstant()).isEqualTo(instante(LUNES, "08:30"));
+		assertThat(cobros(enCurso)).isZero();
+		assertThat(cobros(cancelado)).isZero();
+
+		// Idempotente: otra consulta no duplica cobros.
+		agendaDelLunes();
+		assertThat(contar("SELECT count(*) FROM cobros")).isEqualTo(2);
+	}
+
+	@Test
+	void noVinoSobreUnAutocompletadoDentroDeLos7DiasBorraSuCobroYLiberaElHorario() throws Exception {
+		Long turno = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "08:00", "08:30", "CONFIRMADO", "5000");
+		reloj.fijar(instante(LUNES.plusDays(6), "08:00"));
+
+		postCon(tokenA, url(turno, "ausente"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.estado").value("AUSENTE"))
+				.andExpect(jsonPath("$.puedeMarcarAusente").value(false));
+
+		assertThat(estado(turno)).isEqualTo("AUSENTE");
+		assertThat(cobros(turno)).isZero();
+	}
+
+	@Test
+	void noVinoPasados7DiasDa409FueraDePlazo() throws Exception {
+		Long turno = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "08:00", "08:30", "CONFIRMADO", "5000");
+		// Justo 7 días después del fin ya no se puede.
+		reloj.fijar(instante(LUNES.plusDays(7), "08:30"));
+
+		agendaDelLunes()
+				.andExpect(jsonPath("$.dias[0].turnos[0].estado").value("COMPLETADO"))
+				.andExpect(jsonPath("$.dias[0].turnos[0].puedeMarcarAusente").value(false));
+		postCon(tokenA, url(turno, "ausente"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.codigo").value("FUERA_DE_PLAZO"))
+				.andExpect(jsonPath("$.detail").value("Pasaron más de 7 días: el turno queda como completado"));
+
+		assertThat(estado(turno)).isEqualTo("COMPLETADO");
+		assertThat(cobros(turno)).isEqualTo(1);
+	}
+
+	@Test
+	void unCompletadoAManoQueYaTerminoTambienSePuedeMarcarAusente() throws Exception {
+		Long turno = turnoDeLas9("CONFIRMADO");
+		postCon(tokenA, url(turno, "completar")).andExpect(status().isOk());
+		reloj.fijar(instante(MARTES, "10:00"));
+
+		postCon(tokenA, url(turno, "ausente"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.estado").value("AUSENTE"));
+		assertThat(cobros(turno)).isZero();
+	}
+
+	@Test
+	void completarUnTurnoQueYaTerminoDa409PorqueYaSeCompletoSolo() throws Exception {
+		Long turno = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "08:00", "08:30", "CONFIRMADO", "5000");
+
+		postCon(tokenA, url(turno, "completar"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.codigo").value("ESTADO_INVALIDO"));
+		// El 409 deshace todo, también el autocompletado: queda como estaba hasta la próxima consulta.
+		assertThat(estado(turno)).isEqualTo("CONFIRMADO");
+		agendaDelLunes().andExpect(jsonPath("$.dias[0].turnos[0].estado").value("COMPLETADO"));
+		assertThat(cobros(turno)).isEqualTo(1);
 	}
 
 	// --- Revertir ---
@@ -169,6 +275,47 @@ class EstadoTurnoIntegracionTest extends TurnoIntegracionBase {
 	}
 
 	@Test
+	void revertirUnAusenteQueYaTerminoLoDejaCompletadoConSuCobro() throws Exception {
+		Long turno = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "08:00", "08:30", "CONFIRMADO", "5000");
+		postCon(tokenA, url(turno, "ausente")).andExpect(status().isOk());
+		assertThat(cobros(turno)).isZero();
+
+		postCon(tokenA, url(turno, "revertir"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.estado").value("COMPLETADO"))
+				.andExpect(jsonPath("$.puedeMarcarAusente").value(true));
+		assertThat(estado(turno)).isEqualTo("COMPLETADO");
+		assertThat(cobros(turno)).isEqualTo(1);
+	}
+
+	@Test
+	void revertirUnAusentePasados7DiasDa409FueraDePlazo() throws Exception {
+		Long turno = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "08:00", "08:30", "AUSENTE", "5000");
+		reloj.fijar(instante(LUNES.plusDays(8), "08:00"));
+
+		postCon(tokenA, url(turno, "revertir"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.codigo").value("FUERA_DE_PLAZO"))
+				.andExpect(jsonPath("$.detail").value("Pasaron más de 7 días: el turno queda como ausente"));
+		assertThat(estado(turno)).isEqualTo("AUSENTE");
+		assertThat(cobros(turno)).isZero();
+	}
+
+	@Test
+	void revertirUnCompletadoQueYaTerminoDa409() throws Exception {
+		Long turno = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "08:00", "08:30", "CONFIRMADO", "5000");
+
+		postCon(tokenA, url(turno, "revertir"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.codigo").value("ESTADO_INVALIDO"))
+				.andExpect(jsonPath("$.detail").value("Este turno ya terminó: si no vino, marcalo como ausente"));
+		// El 409 deshace todo, también el autocompletado: queda como estaba hasta la próxima consulta.
+		assertThat(estado(turno)).isEqualTo("CONFIRMADO");
+		agendaDelLunes().andExpect(jsonPath("$.dias[0].turnos[0].estado").value("COMPLETADO"));
+		assertThat(cobros(turno)).isEqualTo(1);
+	}
+
+	@Test
 	void revertirUnConfirmadoOUnCanceladoDa409() throws Exception {
 		Long confirmado = turnoDeLas9("CONFIRMADO");
 		postCon(tokenA, url(confirmado, "revertir"))
@@ -203,6 +350,19 @@ class EstadoTurnoIntegracionTest extends TurnoIntegracionBase {
 	}
 
 	@Test
+	void otraBarberiaNoCompletaNiMarcaLosTurnosVencidosDeA() throws Exception {
+		Long terminado = insertarTurno(barberiaA, clienteA, servicioA, LUNES, "08:00", "08:30", "CONFIRMADO", "5000");
+		String tokenB = duenoConBarberia("b@mail.com", "Barbería B");
+
+		postCon(tokenB, url(terminado, "ausente")).andExpect(status().isNotFound());
+		getCon(tokenB, "/api/v1/agenda?desde=" + LUNES + "&hasta=" + LUNES).andExpect(status().isOk());
+
+		// Lo de B solo completa los turnos de B: el de A sigue igual hasta que A consulte.
+		assertThat(estado(terminado)).isEqualTo("CONFIRMADO");
+		assertThat(cobros(terminado)).isZero();
+	}
+
+	@Test
 	void unClienteSinRolDa403() throws Exception {
 		Long turno = turnoDeLas9("CONFIRMADO");
 		String token = tokenDe(clienteConPerfil("ana@mail.com"));
@@ -227,6 +387,10 @@ class EstadoTurnoIntegracionTest extends TurnoIntegracionBase {
 
 	private Long turnoDeLas9(String estado) {
 		return insertarTurno(barberiaA, clienteA, servicioA, LUNES, "09:00", "09:30", estado, "5000");
+	}
+
+	private ResultActions agendaDelLunes() throws Exception {
+		return getCon(tokenA, "/api/v1/agenda?desde=" + LUNES + "&hasta=" + LUNES).andExpect(status().isOk());
 	}
 
 	private static String url(Long turno, String accion) {

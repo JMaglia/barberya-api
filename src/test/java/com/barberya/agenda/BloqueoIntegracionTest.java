@@ -84,6 +84,29 @@ class BloqueoIntegracionTest extends ApiIntegracionTest {
 	}
 
 	@Test
+	void unBloqueoQueEmpezoNoCuentaLosTurnosQueYaTerminaron() throws Exception {
+		String token = duenoConBarberia("a@mail.com", "Barbería A");
+		Long barberiaId = barberiaIdDeSlug("barberia-a");
+		Long miembroId = miembroIdDeSlug("barberia-a");
+		Long clienteId = jdbc.queryForObject("INSERT INTO clientes (barberia_id, nombre) VALUES (?, 'Cliente') RETURNING id",
+				Long.class, barberiaId);
+		Long servicioId = jdbc.queryForObject(
+				"INSERT INTO servicios (barberia_id, nombre, duracion_min, precio) VALUES (?, 'Corte', 30, 5000) RETURNING id",
+				Long.class, barberiaId);
+		OffsetDateTime ahora = OffsetDateTime.now(ARG).withNano(0);
+		insertarTurno(barberiaId, miembroId, clienteId, servicioId, ahora.minusHours(2).toString(),
+				ahora.minusMinutes(90).toString(), "CONFIRMADO"); // ya terminó
+		insertarTurno(barberiaId, miembroId, clienteId, servicioId, ahora.plusMinutes(10).toString(),
+				ahora.plusMinutes(40).toString(), "CONFIRMADO"); // todavía no
+
+		postCon(token, URL, "{\"inicio\":\"%s\",\"fin\":\"%s\"}".formatted(ahora.minusHours(3), ahora.plusHours(1)))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.turnosAfectados").value(1));
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM turnos WHERE estado = 'COMPLETADO'", Integer.class))
+				.isEqualTo(1);
+	}
+
+	@Test
 	void validacionesDeCrear() throws Exception {
 		String token = duenoConBarberia("a@mail.com", "Barbería A");
 		OffsetDateTime ahora = OffsetDateTime.now(ARG);

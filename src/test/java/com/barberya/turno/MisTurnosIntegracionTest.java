@@ -152,6 +152,25 @@ class MisTurnosIntegracionTest extends TurnoIntegracionBase {
 	}
 
 	@Test
+	void losConfirmadosQueTerminaronSalenCompletadosEnTodasLasBarberias() throws Exception {
+		Long enA = insertarTurno("barberia-a", ana, servicioA, LUNES.minusDays(1), "10:00", "CONFIRMADO");
+		Long enB = insertarTurno("barberia-b", ana, servicioB, LUNES.minusDays(2), "10:00", "CONFIRMADO");
+		Long beto = clienteConPerfil("beto@mail.com");
+		Long deBeto = insertarTurno("barberia-a", beto, servicioA, LUNES.minusDays(1), "11:00", "CONFIRMADO");
+
+		getCon(tokenAna, "/api/v1/mis-turnos?alcance=pasados").andExpect(status().isOk())
+				.andExpect(jsonPath("$.contenido[0].id").value(enA))
+				.andExpect(jsonPath("$.contenido[0].estado").value("COMPLETADO"))
+				.andExpect(jsonPath("$.contenido[0].puedeCancelar").value(false))
+				.andExpect(jsonPath("$.contenido[1].id").value(enB))
+				.andExpect(jsonPath("$.contenido[1].estado").value("COMPLETADO"));
+
+		assertThat(contar("SELECT count(*) FROM cobros WHERE turno_id IN (?, ?)", enA, enB)).isEqualTo(2);
+		// Solo los de Ana: el de Beto se completa cuando lo consulte él o la barbería.
+		assertThat(contar("SELECT count(*) FROM cobros WHERE turno_id = ?", deBeto)).isZero();
+	}
+
+	@Test
 	void unTurnoNoConfirmadoNoSePuedeCancelar() throws Exception {
 		Long cancelado = insertarTurno("barberia-a", ana, servicioA, JUEVES, "10:00", "CANCELADO");
 		Long completado = insertarTurno("barberia-a", ana, servicioA, LUNES.minusDays(3), "10:00", "COMPLETADO");
