@@ -58,6 +58,24 @@ class ClienteFichaIntegracionTest extends TurnoIntegracionBase {
 	}
 
 	@Test
+	void unConfirmadoQueTerminoCuentaEnElResumenYElHistorial() throws Exception {
+		Long pedro = insertarCliente(barberiaA, "Pedro", null);
+		Long terminado = insertarTurno(barberiaA, pedro, servicioA, LUNES.minusDays(1), "10:00", "10:30", "CONFIRMADO",
+				"5000.00");
+		Long futuro = insertarTurno(barberiaA, pedro, servicioA, MARTES, "10:00", "10:30", "CONFIRMADO", "5000.00");
+
+		getCon(tokenA, "/api/v1/clientes/" + pedro)
+				.andExpect(jsonPath("$.resumen.turnosCompletados").value(1))
+				.andExpect(jsonPath("$.resumen.totalGastado").value(5000.0))
+				.andExpect(jsonPath("$.resumen.ultimaVisita").value("2026-11-15T10:00:00-03:00"));
+		getCon(tokenA, "/api/v1/clientes/" + pedro + "/turnos")
+				.andExpect(jsonPath("$.contenido[0].id").value(futuro))
+				.andExpect(jsonPath("$.contenido[0].estado").value("CONFIRMADO"))
+				.andExpect(jsonPath("$.contenido[1].id").value(terminado))
+				.andExpect(jsonPath("$.contenido[1].estado").value("COMPLETADO"));
+	}
+
+	@Test
 	void fichaSinTurnosTieneResumenEnCero() throws Exception {
 		Long nuevo = insertarCliente(barberiaA, "Nuevo", null);
 

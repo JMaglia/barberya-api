@@ -54,6 +54,17 @@ class ClienteListadoIntegracionTest extends TurnoIntegracionBase {
 	}
 
 	@Test
+	void unConfirmadoQueTerminoCuentaComoVisita() throws Exception {
+		Long pedro = insertarCliente(barberiaA, "Pedro", null);
+		insertarTurno(barberiaA, pedro, servicioA, LUNES.minusDays(1), "10:00", "10:30", "CONFIRMADO", "5000.00");
+		insertarTurno(barberiaA, pedro, servicioA, MARTES, "10:00", "10:30", "CONFIRMADO", "5000.00");
+
+		getCon(tokenA, "/api/v1/clientes")
+				.andExpect(jsonPath("$.contenido[0].turnosCompletados").value(1))
+				.andExpect(jsonPath("$.contenido[0].ultimaVisita").value("2026-11-15T10:00:00-03:00"));
+	}
+
+	@Test
 	void cuentaCompletadosYUltimaVisita() throws Exception {
 		Long pedro = insertarCliente(barberiaA, "Pedro", null);
 		Long nuevo = insertarCliente(barberiaA, "Sin turnos", null);

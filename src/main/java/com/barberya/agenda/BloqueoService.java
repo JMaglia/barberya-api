@@ -15,6 +15,7 @@ import com.barberya.agenda.dto.CrearBloqueoRequest;
 import com.barberya.barberia.MiembroBarberiaRepository;
 import com.barberya.error.DatosInvalidosException;
 import com.barberya.error.RecursoNoEncontradoException;
+import com.barberya.turno.CompletadoAutomatico;
 import com.barberya.turno.EstadoTurno;
 import com.barberya.turno.TurnoRepository;
 
@@ -29,13 +30,15 @@ public class BloqueoService {
 	private final BloqueoAgendaRepository bloqueos;
 	private final MiembroBarberiaRepository miembros;
 	private final TurnoRepository turnos;
+	private final CompletadoAutomatico completadoAutomatico;
 	private final Clock reloj;
 
 	public BloqueoService(BloqueoAgendaRepository bloqueos, MiembroBarberiaRepository miembros, TurnoRepository turnos,
-			Clock reloj) {
+			CompletadoAutomatico completadoAutomatico, Clock reloj) {
 		this.bloqueos = bloqueos;
 		this.miembros = miembros;
 		this.turnos = turnos;
+		this.completadoAutomatico = completadoAutomatico;
 		this.reloj = reloj;
 	}
 
@@ -57,6 +60,8 @@ public class BloqueoService {
 			throw new DatosInvalidosException("fin", "Un bloqueo puede durar hasta 90 días");
 		}
 
+		// El bloqueo puede empezar en el pasado: los turnos que ya terminaron no cuentan como afectados.
+		completadoAutomatico.completarVencidos(miembros.getReferenceById(miembroId).getBarberia().getId());
 		BloqueoAgenda bloqueo = new BloqueoAgenda(miembros.getReferenceById(miembroId), inicio, fin);
 		bloqueo.setMotivo(textoOpcional(request.motivo()));
 		bloqueo = bloqueos.save(bloqueo);

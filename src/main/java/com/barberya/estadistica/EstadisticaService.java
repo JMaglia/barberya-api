@@ -31,10 +31,12 @@ import com.barberya.estadistica.dto.EstadisticasMesResponse.Gastos;
 import com.barberya.estadistica.dto.EstadisticasMesResponse.MesAnterior;
 import com.barberya.gasto.GastoFijoService;
 import com.barberya.gasto.dto.FijosDelMesResponse;
+import com.barberya.turno.CompletadoAutomatico;
 
 /**
  * Estadísticas del barbero. Los bordes de mes y día salen de la zona horaria de la barbería; "ahora", del
- * {@link Clock}. Las sumas y cuentas las hace la base; acá solo se combinan.
+ * {@link Clock}. Las sumas y cuentas las hace la base; acá solo se combinan. Antes de leer se completan los turnos
+ * vencidos ({@link CompletadoAutomatico}), así ingresos, cortes y ausentes ya cuentan los autocompletados.
  */
 @Service
 public class EstadisticaService {
@@ -42,23 +44,26 @@ public class EstadisticaService {
 	private final EstadisticaRepository estadisticas;
 	private final BarberiaRepository barberias;
 	private final GastoFijoService gastosFijos;
+	private final CompletadoAutomatico completadoAutomatico;
 	private final Clock reloj;
 
 	public EstadisticaService(EstadisticaRepository estadisticas, BarberiaRepository barberias,
-			GastoFijoService gastosFijos, Clock reloj) {
+			GastoFijoService gastosFijos, CompletadoAutomatico completadoAutomatico, Clock reloj) {
 		this.estadisticas = estadisticas;
 		this.barberias = barberias;
 		this.gastosFijos = gastosFijos;
+		this.completadoAutomatico = completadoAutomatico;
 		this.reloj = reloj;
 	}
 
 	/** Sin {@code anio}/{@code mes}, el mes actual en la zona de la barbería. */
-	@Transactional(readOnly = true)
+	@Transactional
 	public EstadisticasMesResponse delMes(Long barberiaId, Integer anio, Integer mes) {
 		if ((anio == null) != (mes == null)) {
 			String falta = anio == null ? "anio" : "mes";
 			throw new DatosInvalidosException(falta, "Mandá el año y el mes juntos");
 		}
+		completadoAutomatico.completarVencidos(barberiaId);
 		ZoneId zona = zonaDe(barberiaId);
 		YearMonth periodo = anio == null ? YearMonth.now(reloj.withZone(zona)) : YearMonth.of(anio, mes);
 		Instant desde = inicioDe(periodo, zona);
@@ -88,8 +93,9 @@ public class EstadisticaService {
 						conteoAnterior.getCompletados()));
 	}
 
-	@Transactional(readOnly = true)
+	@Transactional
 	public EstadisticasHoyResponse hoy(Long barberiaId) {
+		completadoAutomatico.completarVencidos(barberiaId);
 		ZoneId zona = zonaDe(barberiaId);
 		Instant ahora = reloj.instant();
 		LocalDate hoy = LocalDate.ofInstant(ahora, zona);

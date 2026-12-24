@@ -57,21 +57,31 @@ public class TurnoController {
 		return turnoService.cancelarComoBarbero(UsuarioActual.barberiaId(jwt), id);
 	}
 
-	/** Un turno confirmado que ya empezó pasa a completado y se crea su cobro. */
+	/**
+	 * Un turno confirmado en curso pasa a completado y se crea su cobro. Los que terminan se completan solos: uno ya
+	 * terminado da 409 ESTADO_INVALIDO.
+	 */
 	@PostMapping("/{id}/completar")
 	public TurnoAgendaResponse completar(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
 		miembroActual.obtener(jwt);
 		return estadoTurnoService.completar(UsuarioActual.barberiaId(jwt), id);
 	}
 
-	/** Un turno confirmado que ya empezó pasa a ausente: el horario queda libre. */
+	/**
+	 * "No vino": un turno confirmado en curso, o completado hasta 7 días después de su fin (se borra su cobro), pasa a
+	 * ausente y el horario queda libre. Pasados los 7 días, 409 FUERA_DE_PLAZO.
+	 */
 	@PostMapping("/{id}/ausente")
 	public TurnoAgendaResponse ausente(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
 		miembroActual.obtener(jwt);
 		return estadoTurnoService.marcarAusente(UsuarioActual.barberiaId(jwt), id);
 	}
 
-	/** Un turno completado o ausente vuelve a confirmado; si estaba completado se borra su cobro. */
+	/**
+	 * Deshace la marca. Un completado que todavía no terminó vuelve a confirmado y se borra su cobro (uno terminado da 409
+	 * ESTADO_INVALIDO). Un ausente, dentro de los 7 días después de su fin (si no, 409 FUERA_DE_PLAZO), vuelve a ocupar
+	 * su horario: confirmado si no terminó, o completado con su cobro si ya terminó.
+	 */
 	@PostMapping("/{id}/revertir")
 	public TurnoAgendaResponse revertir(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
 		miembroActual.obtener(jwt);

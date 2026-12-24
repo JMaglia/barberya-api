@@ -27,9 +27,13 @@ import com.barberya.cliente.dto.TurnoHistorialResponse;
 import com.barberya.comun.dto.PaginaResponse;
 import com.barberya.error.DatosInvalidosException;
 import com.barberya.error.RecursoNoEncontradoException;
+import com.barberya.turno.CompletadoAutomatico;
 import com.barberya.turno.TurnoRepository;
 
-/** Fichas de clientes de la barbería del token. El {@code barberiaId} llega siempre resuelto desde el token. */
+/**
+ * Fichas de clientes de la barbería del token. El {@code barberiaId} llega siempre resuelto desde el token. Lo que
+ * devuelve visitas, última visita o historial completa antes los turnos vencidos ({@link CompletadoAutomatico}).
+ */
 @Service
 public class ClienteService {
 
@@ -43,11 +47,14 @@ public class ClienteService {
 	private final ClienteRepository clientes;
 	private final TurnoRepository turnos;
 	private final BarberiaRepository barberias;
+	private final CompletadoAutomatico completadoAutomatico;
 
-	public ClienteService(ClienteRepository clientes, TurnoRepository turnos, BarberiaRepository barberias) {
+	public ClienteService(ClienteRepository clientes, TurnoRepository turnos, BarberiaRepository barberias,
+			CompletadoAutomatico completadoAutomatico) {
 		this.clientes = clientes;
 		this.turnos = turnos;
 		this.barberias = barberias;
+		this.completadoAutomatico = completadoAutomatico;
 	}
 
 	/**
@@ -87,16 +94,18 @@ public class ClienteService {
 	}
 
 	/** Fichas activas (o solo las dadas de baja), por nombre sin distinguir mayúsculas. */
-	@Transactional(readOnly = true)
+	@Transactional
 	public PaginaResponse<ClienteListadoResponse> listar(Long barberiaId, boolean activos, int page, int size) {
+		completadoAutomatico.completarVencidos(barberiaId);
 		ZoneId zona = zonaDe(barberiaId);
 		return PaginaResponse.de(clientes.listar(barberiaId, activos, PageRequest.of(page, size))
 				.map(f -> new ClienteListadoResponse(f.id(), f.nombre(), f.telefono(), f.usuarioId() != null,
 						cantidad(f.completados()), enZona(f.ultimaVisita(), zona))));
 	}
 
-	@Transactional(readOnly = true)
+	@Transactional
 	public FichaClienteResponse ver(Long barberiaId, Long id) {
+		completadoAutomatico.completarVencidos(barberiaId);
 		return fichaConResumen(buscarFicha(barberiaId, id));
 	}
 
@@ -112,6 +121,7 @@ public class ClienteService {
 	/** La ficha es del barbero aunque el cliente tenga cuenta: no se toca su usuario. */
 	@Transactional
 	public FichaClienteResponse actualizar(Long barberiaId, Long id, ActualizarClienteRequest request) {
+		completadoAutomatico.completarVencidos(barberiaId);
 		Cliente ficha = buscarFicha(barberiaId, id);
 		if (request.nombre() != null) {
 			ficha.setNombre(request.nombre());
@@ -137,12 +147,14 @@ public class ClienteService {
 
 	@Transactional
 	public FichaClienteResponse reactivar(Long barberiaId, Long id) {
+		completadoAutomatico.completarVencidos(barberiaId);
 		return fichaConResumen(buscarYReactivar(barberiaId, id));
 	}
 
 	/** Turnos de la ficha, más recientes primero. */
-	@Transactional(readOnly = true)
+	@Transactional
 	public PaginaResponse<TurnoHistorialResponse> historial(Long barberiaId, Long id, int page, int size) {
+		completadoAutomatico.completarVencidos(barberiaId);
 		buscarFicha(barberiaId, id);
 		ZoneId zona = zonaDe(barberiaId);
 		return PaginaResponse.de(turnos.findHistorialDeCliente(barberiaId, id, PageRequest.of(page, size))
