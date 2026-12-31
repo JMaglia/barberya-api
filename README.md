@@ -56,7 +56,8 @@ los datos de una versión no sirven para la otra.
 
 ## Deploy
 
-Producción: contenedor Docker en Render (plan Free, 512 MB) y PostgreSQL 18 en Neon (São Paulo, con SSL).
+Entorno de prueba: contenedor Docker en Render (plan Free, 512 MB) y PostgreSQL 18 en Neon (São Paulo, con SSL).
+Producción va a AWS Lightsail São Paulo (ver [docs/decisiones.md](docs/decisiones.md)).
 Flyway crea el esquema al arrancar. Los tests no corren en el build de la imagen (necesitan Docker para
 Testcontainers): correr `./mvnw test` antes de mergear.
 
@@ -89,12 +90,9 @@ El workflow [`.github/workflows/imagen.yml`](.github/workflows/imagen.yml) const
 - Corre en cada push a `main` y a mano desde Actions → **Imagen** → *Run workflow*.
 - Tags: `latest` (solo desde `main`) y el sha corto del commit (ej.: `ghcr.io/jmaglia/barberya-api:0c42b8d`).
 - No corre los tests: correr `./mvnw test` antes de mergear.
-- El paquete se crea **privado**. Para que Lightsail lo baje, o se hace público en GitHub (Packages →
-  `barberya-api` → Package settings → Change visibility), o se hace login en Lightsail con un token de solo
-  lectura (`read:packages`):
+- El paquete es **público**: Lightsail solo descarga imágenes públicas, así que no hace falta login.
 
 ```bash
-echo "$TOKEN" | docker login ghcr.io -u <usuario de GitHub> --password-stdin
 docker pull ghcr.io/jmaglia/barberya-api:latest
 ```
 
