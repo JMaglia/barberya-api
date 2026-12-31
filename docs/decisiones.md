@@ -92,3 +92,15 @@ Registro de decisiones cerradas. Si algo cambia, se agrega una línea nueva con 
   por uso, ~US$10–20/mes).
 - 2026-12-21: PROPUESTA (a confirmar con Manu): `V1` y `V2` se congelan cuando haya base de producción con datos reales,
   no con este entorno de prueba. Mientras tanto, si cambian, se borra y se recrea la base de Neon.
+- 2026-12-31: entorno de prueba actual: front en Cloudflare Pages (proxy `/api/*` → back), back en Render Free, base en
+  Neon Free y mails con Resend. El dominio `barberya.com.ar` ya está comprado en nic.ar y delegado a Cloudflare.
+  Reemplaza el dominio postergado y los mails con Brevo del 2026-12-21.
+- 2026-12-31: producción en AWS Lightsail São Paulo: el back en un servicio de contenedores Small (US$15/mes) y
+  PostgreSQL 18 administrado (US$15/mes), los dos siempre prendidos. Reemplaza Fly.io y Neon Launch del 2026-12-21.
+  Descartados: Fly.io (cerró la región São Paulo), Cloud Run (el `@Async` de los mails y el `@Scheduled` no corren
+  bien sin CPU siempre asignada) y Neon Launch (se duerme o sale caro).
+- 2026-12-31: GitHub Actions publica la imagen `ghcr.io/jmaglia/barberya-api` en cada merge a `main`; Lightsail la
+  baja de ahí. El paquete es público, porque Lightsail solo descarga imágenes públicas.
+- 2026-12-31: mails con Resend por SMTP, puerto 2587.
+- 2026-12-31: `V1` y `V2` se congelan apenas entre el primer barbero real, aunque sea en el entorno gratis. Desde ahí,
+  cada cambio es una migración nueva. Reemplaza la PROPUESTA del 2026-12-21.
