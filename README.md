@@ -56,7 +56,8 @@ los datos de una versión no sirven para la otra.
 
 ## Deploy
 
-Producción: contenedor Docker en Render (plan Free, 512 MB) y PostgreSQL 18 en Neon (São Paulo, con SSL).
+Entorno de prueba: contenedor Docker en Render (plan Free, 512 MB) y PostgreSQL 18 en Neon (São Paulo, con SSL).
+Producción va a AWS Lightsail São Paulo (ver [docs/decisiones.md](docs/decisiones.md)).
 Flyway crea el esquema al arrancar. Los tests no corren en el build de la imagen (necesitan Docker para
 Testcontainers): correr `./mvnw test` antes de mergear.
 
